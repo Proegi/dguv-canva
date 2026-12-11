@@ -39,6 +39,7 @@ Fremde Räume nicht verändern. Wenn für den eigenen Raum etwas am Spielkern fe
 ```
 index.html            Seite, HUD, Aufgabenfenster, Import-Map
 js/main.js            Spielkern: Figur, Steuerung, Kamera, Kollision, Stationen, Fortschritt
+js/einstellungen.js   Esc öffnet die Einstellungen (Mausempfindlichkeit, gespeichert unter lf2spiel_maus, main.js rechnet mit window.LF2.mausEmpfindlichkeit)
 js/handy.js           Handy- und Tabletsteuerung (Joystick, Benutzen, Springen, Protokoll, Diagramm), schickt dieselben Tastenereignisse wie die Tastatur
 js/welt.js            Grundriss: Böden, Wände, Türen, Türschilder (RAEUME, FLUR)
 js/raeume/startraum.js  Kollege

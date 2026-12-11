@@ -145,14 +145,15 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => {
   if (panelOffen || ebeneOffen) return;
+  const empf = window.LF2.mausEmpfindlichkeit || 1;   // Einstellung per Esc (js/einstellungen.js)
   if (mausGefangen()) {
-    kamYaw -= e.movementX * 0.004;
-    kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + e.movementY * 0.003));
+    kamYaw -= e.movementX * 0.004 * empf;
+    kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + e.movementY * 0.003 * empf));
     return;
   }
   if (!ziehen) return;
-  kamYaw -= (e.clientX - ziehen.x) * 0.006;
-  kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + (e.clientY - ziehen.y) * 0.004));
+  kamYaw -= (e.clientX - ziehen.x) * 0.006 * empf;
+  kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + (e.clientY - ziehen.y) * 0.004 * empf));
   ziehen = { x: e.clientX, y: e.clientY };
 });
 renderer.domElement.addEventListener('wheel', e => { kamAbstand = Math.min(16, Math.max(3, kamAbstand + e.deltaY * 0.005)); }, { passive: true });
@@ -366,7 +367,8 @@ function schleife(jetzt) {
   requestAnimationFrame(schleife);
 }
 // Zugriff für Tests in der Browserkonsole
-window.LF2.spiel = { spieler, kamera: (yaw, pitch, abstand) => { kamYaw = yaw; kamPitch = pitch; if (abstand) kamAbstand = abstand; }, benutze };
+window.LF2.spiel = { spieler, kamera: (yaw, pitch, abstand) => { kamYaw = yaw; kamPitch = pitch; if (abstand) kamAbstand = abstand; }, benutze,
+  zeigePanel, schliessePanel, fensterOffen: () => panelOffen || ebeneOffen };
 document.getElementById('laden').remove();
 // Schatten für alle Modelle, auch für später erzeugte (Geräte auf dem Förderband)
 if (window.LF2.optik) { window.LF2.optik.schatten(szene); setInterval(() => window.LF2.optik.schatten(szene), 500); }
