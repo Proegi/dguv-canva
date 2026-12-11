@@ -39,16 +39,19 @@
 <div id="ebene"><div class="karte"><button class="zu" id="ebeneZu">Schließen</button><div id="ebeneInhalt"></div></div></div>
 
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }
 </script>
 <script type="module">
 // three.js als Modul laden, danach die Spieldateien als klassische Skripte (läuft so auch per Doppelklick ohne Webserver)
-import * as THREE from 'three';
-window.THREE = THREE;
-window.LF2 = { raeume: {} };
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// veränderbare Kopie, damit js/optik.js beim Bau der Prüflinge feinere Bauteile und Materialien einsetzen kann
+window.THREE = { ...T };
+window.LF2 = { raeume: {}, addons: { RoundedBoxGeometry, RoomEnvironment } };
 const DATEIEN = ['js/texturen.js', 'js/optik.js', 'js/welt.js',
   'js/raum2/geraete.js', 'js/raum2/messung.js', 'js/raum2/protokoll.js', 'js/raum2/verkabelung.js', 'js/raum2/ansicht.js', 'js/raum2/diagramm.js', 'js/raum2/zertifikat.js', 'js/raum2/klebestation.js',
-  'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js'];
+  'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js', 'js/handy.js'];
 for (const src of DATEIEN) {
   await new Promise((ok, fehler) => {
     const s = document.createElement('script');

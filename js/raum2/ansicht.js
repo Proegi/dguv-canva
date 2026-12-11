@@ -67,11 +67,22 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   bild.prepend(renderer.domElement);
   const szene = new THREE.Scene();
-  szene.add(new THREE.HemisphereLight(0xffffff, 0x777788, 2.4));
-  const licht = new THREE.DirectionalLight(0xffffff, 1.4); licht.position.set(2, 4, 3); szene.add(licht);
-  const licht2 = new THREE.DirectionalLight(0xffffff, 0.6); licht2.position.set(-3, 2, -3); szene.add(licht2);
-  const teller = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.04, 48), new THREE.MeshLambertMaterial({ color: 0x5a6a5a }));
-  teller.position.y = -0.02; szene.add(teller);
+  // Canva-Fassung: Studiolicht mit Spiegelungen, weiche Schatten, Prüfling steht auf einer Gummimatte (Canva-Textur)
+  const O = window.LF2.optik;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (O) O.umgebung(renderer, szene, 0.9);
+  szene.add(new THREE.HemisphereLight(0xffffff, 0x777788, O ? 1.0 : 2.4));
+  const licht = new THREE.DirectionalLight(0xfff6ea, O ? 2.2 : 1.4); licht.position.set(2, 4, 3); szene.add(licht);
+  licht.castShadow = true; licht.shadow.mapSize.set(2048, 2048); licht.shadow.radius = 5; licht.shadow.bias = -0.0005; licht.shadow.normalBias = 0.01;
+  Object.assign(licht.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 0.5, far: 12 });
+  const licht2 = new THREE.DirectionalLight(0xdfe9ff, O ? 0.9 : 0.6); licht2.position.set(-3, 2, -3); szene.add(licht2);
+  const tellerMat = O && O.textur('gummi') ? new THREE.MeshLambertMaterial({ color: 0x6a7a6a, map: O.textur('gummi').clone() }) : new THREE.MeshLambertMaterial({ color: 0x5a6a5a });
+  if (tellerMat.map) { tellerMat.map.repeat.set(3, 3); tellerMat.map.needsUpdate = true; }
+  const teller = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.04, 64), tellerMat);
+  teller.position.y = -0.02; teller.receiveShadow = true; szene.add(teller);
+  const rand = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.025, 10, 96), new THREE.MeshLambertMaterial({ color: 0x2a2e33 }));
+  rand.rotation.x = Math.PI / 2; szene.add(rand);
   const modell = R2.baueModell(g);
   szene.add(modell.gruppe);
   const kam = new THREE.PerspectiveCamera(40, 1, 0.05, 50);
@@ -83,6 +94,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   const staender = new THREE.Mesh(new THREE.BoxGeometry(0.06, V.LAGE.dose.y - 0.08, 0.06), new THREE.MeshLambertMaterial({ color: 0x8a9099 }));
   staender.position.set(V.LAGE.dose.x, (V.LAGE.dose.y - 0.08) / 2, V.LAGE.dose.z - 0.02); szene.add(staender);
   const verk = V.verkabelung(szene, modell, pg, dose);
+  if (O) { O.schatten(szene); teller.castShadow = false; }
   const ziel = new THREE.Vector3(0, 0.3, 0);
 
   // Prüfspitze: rote Spitze mit Leitung nach oben

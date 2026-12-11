@@ -52,6 +52,64 @@ function toenung(farbe, anteil = 0.45) {
   return new THREE.Color(1, 1, 1).lerp(c, anteil).getHex();
 }
 
+
+// ---------- Prüflinge in hoher Qualität ----------
+// Während ein Prüfling (oder Prüfgerät, Steckdose) gebaut wird, liefert THREE kurzzeitig abgerundete Quader,
+// rundere Zylinder und physikalisch basierte Materialien (Metall glänzt, Kunststoff mit Klarlack).
+// Die Modelldateien bleiben unverändert, Referenzen auf Materialien (Leuchten im Betrieb) funktionieren weiter.
+const ORIGINAL = { MeshLambertMaterial: THREE.MeshLambertMaterial, BoxGeometry: THREE.BoxGeometry, CylinderGeometry: THREE.CylinderGeometry };
+let feinKlassen = null;
+function klassen() {
+  if (feinKlassen) return feinKlassen;
+  const A = window.LF2.addons || {};
+  const O = ORIGINAL;
+  class Material extends THREE.MeshPhysicalMaterial {
+    constructor(p = {}) {
+      super({ roughness: 0.55, metalness: 0, ...p });
+      if (p.color !== undefined && !p.map) {
+        const hsl = {}; new THREE.Color(p.color).getHSL(hsl);
+        if (hsl.s < 0.1 && hsl.l > 0.35 && hsl.l < 0.85) { this.metalness = 0.8; this.roughness = 0.32; }        // grau: gebürstetes Metall
+        else if (hsl.l < 0.22) { this.roughness = 0.38; this.clearcoat = 0.5; this.clearcoatRoughness = 0.25; } // dunkler Kunststoff, Lack
+        else { this.clearcoat = 0.2; this.clearcoatRoughness = 0.35; }
+      }
+      if (p.transparent) { this.roughness = 0.05; this.clearcoat = 1; }
+    }
+  }
+  const Box = function (w = 1, h = 1, d = 1, ...rest) {
+    const m = Math.min(w, h, d);
+    if (!A.RoundedBoxGeometry || !(m > 0)) return new O.BoxGeometry(w, h, d, ...rest);
+    return new A.RoundedBoxGeometry(w, h, d, 3, Math.min(0.012, m * 0.25));
+  };
+  class Zylinder extends O.CylinderGeometry {
+    constructor(rt, rb, h, rs = 8, ...rest) { super(rt, rb, h, Math.max(rs, 28), ...rest); }
+  }
+  return (feinKlassen = { MeshLambertMaterial: Material, BoxGeometry: Box, CylinderGeometry: Zylinder });
+}
+function fein(baue) {
+  return function (...args) {
+    const k = klassen();
+    Object.assign(THREE, k);
+    try { return baue.apply(this, args); } finally { Object.assign(THREE, ORIGINAL); }
+  };
+}
+// Weiche Spiegelungen (Studio-Umgebung), wirken nur auf die physikalischen Materialien der Prüflinge
+function umgebung(renderer, szene, staerke = 0.6) {
+  const A = window.LF2.addons || {};
+  if (!A.RoomEnvironment) return;
+  const pm = new THREE.PMREMGenerator(renderer);
+  szene.environment = pm.fromScene(new A.RoomEnvironment(), 0.04).texture;
+  szene.environmentIntensity = staerke;
+  pm.dispose();
+}
+function prueflingeAufwerten() {
+  const R2 = window.LF2.r2, V = R2 && R2.verkabelung;
+  if (R2 && R2.baueModell && !R2.baueModell.fein) { R2.baueModell = fein(R2.baueModell); R2.baueModell.fein = true; }
+  if (V) for (const n of ['baueMessgeraet', 'baueMessgeraetLiegend', 'baueNetzdose'])
+    if (V[n] && !V[n].fein) { V[n] = fein(V[n]); V[n].fein = true; }
+}
+// Handy und Tablet: weniger Pixel und kleinere Schattenkarte, damit es flüssig bleibt
+const handy = matchMedia('(pointer: coarse)').matches;
+
 // Licht, Schatten und Himmel einrichten (einmal aus main.js)
 function einrichten(renderer, szene) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -66,7 +124,7 @@ function einrichten(renderer, szene) {
       l.intensity = 2.4; l.color.set(0xfff1dc);
       l.position.set(-28, 46, 30);
       l.castShadow = true;
-      l.shadow.mapSize.set(4096, 4096);
+      l.shadow.mapSize.set(handy ? 2048 : 4096, handy ? 2048 : 4096);
       const s = l.shadow.camera; s.left = -50; s.right = 50; s.top = 50; s.bottom = -50; s.near = 1; s.far = 140;
       l.shadow.bias = -0.0004; l.shadow.normalBias = 0.03;
       l.shadow.radius = 3;
@@ -83,6 +141,9 @@ function einrichten(renderer, szene) {
     szene.backgroundIntensity = 0.95;
   }
   szene.fog = new THREE.Fog(0xcfe3f3, 90, 260);
+  if (handy) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  umgebung(renderer, szene, 0.5);
+  prueflingeAufwerten();
 }
 
 // Schatten für alles, was schon in der Szene ist und später dazukommt
@@ -96,5 +157,5 @@ function schatten(wurzel) {
   });
 }
 
-window.LF2.optik = { textur, weltUV, material, toenung, einrichten, schatten };
+window.LF2.optik = { textur, weltUV, material, toenung, einrichten, schatten, umgebung, fein, handy };
 })();

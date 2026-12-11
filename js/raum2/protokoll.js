@@ -140,10 +140,34 @@ function luecken(d) {
   return offen;
 }
 
+// Versteckter Debug: dreimal kurz hintereinander auf den farbigen Rand über dem Protokoll klicken,
+// etwa 5 mm vom linken Ende (Klicks höchstens einen halben Zentimeter voneinander entfernt).
+// Füllt das Protokoll richtig aus und gibt das Pult frei.
+function debugRandEinbauen() {
+  if (debugRandEinbauen.da) return;
+  debugRandEinbauen.da = true;
+  const MM = 96 / 25.4;
+  let klicks = [];
+  document.addEventListener('pointerdown', e => {
+    const karte = e.target.closest && e.target.closest('#ebene .karte, #panel .karte');
+    const prot = karte && karte.querySelector('[data-art="protokoll"]');
+    if (!prot || !prot.debugAusfuellen) return;
+    const r = karte.getBoundingClientRect();
+    const rand = parseFloat(getComputedStyle(karte).borderTopWidth) || 6;
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (y < -1 || y > rand + 3 || Math.abs(x - 5 * MM) > 5 * MM) { klicks = []; return; }
+    const jetzt = performance.now();
+    klicks = klicks.filter(k => jetzt - k.t < 1500 && Math.hypot(k.x - x, k.y - y) <= 5 * MM);
+    klicks.push({ t: jetzt, x, y });
+    if (klicks.length >= 3) { klicks = []; e.preventDefault(); prot.debugAusfuellen(); }
+  }, true);
+}
+
 // Öffnet das Protokoll als eigene Ebene (geht auch über der Geräteansicht).
 // beiDruck() wird nach "PDF speichern" aufgerufen, beiDebug() nach dem Debug-Knopf.
 function oeffne(ctx, g, { beiDruck, beiDebug }) {
   cssEinbauen();
+  debugRandEinbauen();
   const schluessel = 'r2_prot_' + g.id;
   const daten = umstellen(ctx.fortschritt.lesen(schluessel, {}));
   const el = document.createElement('div'); el.dataset.art = 'protokoll';
@@ -178,6 +202,12 @@ function oeffne(ctx, g, { beiDruck, beiDebug }) {
       beiDebug?.();
     };
   }
+  el.debugAusfuellen = () => {
+    for (const k of Object.keys(daten)) delete daten[k];
+    Object.assign(daten, musterDaten(g));
+    ctx.fortschritt.schreiben(schluessel, daten); zeichne();
+    beiDebug?.();
+  };
   // Rückfrage direkt im Protokoll (kein Browser-Dialog)
   function frage(text, nein, ja, beiJa) {
     const f = el.querySelector('.pk-frage');

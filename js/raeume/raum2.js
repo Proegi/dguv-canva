@@ -1177,6 +1177,76 @@ function aufbauen(ctx) {
     }
     ctx.sperre(AUF.x - 0.8, AUF.z - 0.5, AUF.x + 0.8, AUF.z + 0.5, 2.2);
   }
+  // ---------- Einrichtung: Lager und Werkstatt eines Veranstaltungstechnikers (nur Deko, bewusst nicht überladen) ----------
+  {
+    const kiste = (w, h, d, farbe, x, y, z, ry = 0) => { const m = quader(w, h, d, farbe, x, y + h / 2, z); m.rotation.y = ry; return m; };
+    // Canva-Texturen auf Holz und Gummi (Kachelgröße in Metern)
+    const O = window.LF2.optik;
+    const belag = (m, name, farbe, groesse) => { if (O && O.textur(name)) { m.material = O.material(name, farbe); O.weltUV(m, groesse); } return m; };
+    // Flightcases in der Südwestecke: schwarz mit Alukanten und Rollen
+    const flightcase = (x, y, z, w = 1.0, h = 0.7, d = 0.8, beschriftung) => {
+      ctx.box(w, h, d, 0x2a2a2e, x, y, z);
+      for (const dy of [0.02, h - 0.02]) quader(w + 0.02, 0.04, d + 0.02, 0x9aa0a6, x, y + dy, z);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) quader(0.05, h, 0.05, 0x9aa0a6, x + sx * w / 2, y + h / 2, z + sz * d / 2);
+      for (const sx of [-0.18, 0.18]) quader(0.1, 0.06, 0.02, 0x9aa0a6, x + sx, y + h * 0.62, z + d / 2 + 0.012);   // Schnappverschlüsse
+      if (beschriftung) { const s = ctx.schild(beschriftung, '#f2c200', 0.5, 0.14); s.position.set(x, y + h * 0.3, z + d / 2 + 0.02); }
+    };
+    flightcase(-26.2, 0, -4.0, 1.0, 0.7, 0.8);
+    flightcase(-26.2, 0, -5.25, 1.0, 0.7, 0.8);
+    flightcase(-26.2, 0.7, -4.6, 0.9, 0.5, 0.7);
+    // Euro-Palette mit Kisten
+    belag(ctx.box(0.8, 0.14, 1.2, 0xb08a54, -25.8, 0, -6.9), 'holz', 0xe0c49a, 0.7);
+    belag(ctx.box(0.7, 0.5, 0.5, 0x8a6a45, -25.8, 0.14, -7.15), 'holz', 0xb08a60, 0.5);
+    ctx.box(0.5, 0.35, 0.5, 0x555a60, -25.8, 0.14, -6.55);
+    // Traversenstück, liegend an der Westwand
+    {
+      const L = 2.0, x0 = -26.1, z0 = -10.2;
+      for (const [dx, dy] of [[-0.15, 0.03], [0.15, 0.03], [-0.15, 0.33], [0.15, 0.33]]) { const r = mesh(new THREE.CylinderGeometry(0.025, 0.025, L, 8), 0xc4c9cf, x0 + dx, dy + 0.025, z0); r.rotation.x = Math.PI / 2; }
+      for (let i = 0; i < 9; i++) for (const dx of [-0.15, 0.15]) { const r = quader(0.015, 0.34, 0.015, 0xc4c9cf, x0 + dx, 0.2, z0 - L / 2 + 0.1 + i * 0.225); r.rotation.z = (i % 2 ? 0.7 : -0.7) * 0; r.rotation.x = i % 2 ? 0.6 : -0.6; }
+      ctx.sperre(x0 - 0.25, z0 - L / 2, x0 + 0.25, z0 + L / 2, 0.45);
+    }
+    // Lautsprecher-Stack an der Ostwand
+    ctx.box(0.55, 0.9, 0.5, 0x1d1d1d, -3.4, 0, -7.9);
+    ctx.box(0.55, 0.9, 0.5, 0x1d1d1d, -3.4, 0.9, -7.9);
+    for (const y of [0.45, 1.35]) quader(0.45, 0.8, 0.01, 0x4a4d50, -3.4 - 0.14, y, -7.9).rotation.y = 0;
+    // Regal an der Ostwand mit Kisten, Kabelrollen und Ersatzlampen
+    {
+      const x = -2.85, z1 = -12.5, z2 = -9.5, zm = (z1 + z2) / 2, L = z2 - z1;
+      for (const sz of [z1, z2]) for (const sx of [-0.25, 0.25]) quader(0.05, 2.4, 0.05, 0x3a5f8f, x + sx, 1.2, sz);
+      for (const y of [0.05, 0.85, 1.65, 2.4]) quader(0.55, 0.04, L, 0x8a9099, x, y, zm);
+      const farben = [0x8a6a45, 0x555a60, 0x2a2a2e, 0xc9a24a, 0x3a5f8f];
+      let k = 3;
+      for (const y of [0.07, 0.87, 1.67]) for (let i = 0; i < 4; i++) {
+        k = (k * 7 + 3) % 11;
+        if (k % 4 === 0) continue;   // Lücken lassen
+        const z = z1 + 0.3 + i * 0.75;
+        if (k % 3 === 0) { const r = mesh(new THREE.TorusGeometry(0.16, 0.07, 8, 16), 0x1a1a1a, x, y + 0.2, z); r.rotation.y = Math.PI / 2; }
+        else { const m = kiste(0.4, 0.3 + (k % 3) * 0.1, 0.5, farben[k % farben.length], x, y, z); if (farben[k % farben.length] === 0x8a6a45) belag(m, 'holz', 0xb08a60, 0.5); }
+      }
+      ctx.sperre(x - 0.35, z1 - 0.1, x + 0.35, z2 + 0.1, 2.5);
+    }
+    // Hängende Traverse über der Halle mit vier Scheinwerfern
+    {
+      const zT = -8.5, y = 4.1;
+      for (const dz of [-0.15, 0.15]) { const r = mesh(new THREE.CylinderGeometry(0.03, 0.03, 8, 8), 0xc4c9cf, -14.5, y, zT + dz); r.rotation.z = Math.PI / 2; }
+      for (let i = 0; i < 17; i++) quader(0.015, 0.015, 0.34, 0xc4c9cf, -18.4 + i * 0.46, y, zT);
+      for (const x of [-18.4, -10.6]) quader(0.01, 0.9, 0.01, 0x333333, x, y + 0.5 + 0.0, zT);   // Aufhängung
+      for (const x of [-17, -14.5, -12]) {
+        const par = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16), 0x161616, x, y - 0.25, zT - 0.05, {}); par.rotation.x = Math.PI / 2 + 0.5;
+        quader(0.2, 0.03, 0.03, 0x222222, x, y - 0.06, zT);
+      }
+    }
+    // Feuerlöscher und Erste-Hilfe-Kasten neben der Tür
+    mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 14), 0xc81e1e, -2.85, 0.95, -5.4);
+    quader(0.06, 0.08, 0.06, 0x222222, -2.85, 1.24, -5.4);
+    quader(0.1, 0.04, 0.15, 0x222222, -2.7, 1.1, -5.4);
+    quader(0.12, 0.3, 0.3, 0x2f9a4a, -2.58, 1.55, -5.4);
+    quader(0.02, 0.18, 0.05, 0xffffff, -2.515, 1.55, -5.4); quader(0.02, 0.05, 0.18, 0xffffff, -2.515, 1.55, -5.4);
+    // Gelbe Laufwegmarkierung vom Eingang in die Halle
+    for (const x of [-7.6, -4.4]) quader(0.1, 0.012, 6.0, 0xf2c200, x, 0.006, -6.0);
+    // Gummimatte vor dem Prüfplatz
+    belag(quader(3.4, 0.015, 1.6, 0x2a2e33, PRUEFPLATZ.x + 0.2, 0.008, PRUEFPLATZ.z + 1.5), 'gummi', 0x6a7078, 0.8);
+  }
   ausruestung();
   if (index < R2.GERAETE.length) liefereAn(); else phase = 'fertig';
 }

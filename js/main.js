@@ -44,14 +44,58 @@ function klotz(w, h, d, farbe) {
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: farbe }));
 }
 const figur = new THREE.Group();
-const torso = klotz(0.8, 0.8, 0.4, 0x1d4e9e); torso.position.y = 1.2;
-const kopf = klotz(0.5, 0.5, 0.5, 0xf5c542); kopf.position.y = 1.85;
-const gesicht = klotz(0.3, 0.08, 0.02, 0x202020); gesicht.position.set(0, 1.78, 0.26);
-const armL = klotz(0.3, 0.8, 0.3, 0xf5c542); armL.position.set(-0.55, 1.2, 0);
-const armR = armL.clone(); armR.position.x = 0.55;
-const beinL = klotz(0.38, 0.8, 0.38, 0x3a7d44); beinL.position.set(-0.2, 0.4, 0);
-const beinR = beinL.clone(); beinR.position.x = 0.2;
-for (const t of [armL, armR, beinL, beinR]) { t.geometry = t.geometry.clone(); t.geometry.translate(0, -0.35, 0); t.position.y += 0.35; }
+// Figur: Fachkraft für Veranstaltungstechnik, geschlechtsneutral. Schwarze Kleidung, Cargohose mit Kniepolster, Haix-artige Sicherheitsstiefel.
+const SCHWARZ = 0x2a2b2f, HOSE = 0x383a40, HAUT = 0xdfae85;
+function teil(parent, w, h, d, farbe, x, y, z, rx = 0) { const m = klotz(w, h, d, farbe); m.position.set(x, y, z); m.rotation.x = rx; parent.add(m); return m; }
+const torso = klotz(0.8, 0.8, 0.4, SCHWARZ); torso.position.y = 1.2;
+teil(torso, 0.04, 0.8, 0.012, 0x3a3a3e, 0, 0, 0.206);                    // Reißverschluss
+teil(torso, 0.2, 0.17, 0.03, 0x2a2a2d, -0.2, 0.18, 0.2);                  // Brusttasche
+teil(torso, 0.84, 0.1, 0.44, 0x161618, 0, -0.35, 0);                     // Gürtel
+teil(torso, 0.11, 0.07, 0.03, 0xb8bcc2, 0, -0.35, 0.225);                // Schnalle
+teil(torso, 0.12, 0.2, 0.08, 0x141415, 0.32, -0.4, 0.2);                 // Multitool-Holster
+const gaffa = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 20), new THREE.MeshLambertMaterial({ color: 0xa5a9ae }));
+gaffa.rotation.x = Math.PI / 2; gaffa.position.set(-0.33, -0.36, 0.26); torso.add(gaffa);   // Rolle Gaffa-Tape am Gürtel
+const kopf = klotz(0.5, 0.5, 0.5, HAUT); kopf.position.y = 1.85;
+const HAAR = 0x3b2a20;
+teil(kopf, 0.55, 0.14, 0.55, HAAR, 0, 0.22, 0);                           // Haare oben
+teil(kopf, 0.55, 0.3, 0.1, HAAR, 0, 0.08, -0.225);                       // Haare hinten
+for (const sx of [-0.265, 0.265]) teil(kopf, 0.05, 0.16, 0.36, HAAR, sx, 0.12, -0.06);   // Haare seitlich
+teil(kopf, 0.5, 0.05, 0.06, HAAR, 0, 0.16, 0.26);                        // Pony
+teil(kopf, 0.2, 0.2, 0.2, HAAR, 0, 0.4, -0.12);                          // Dutt
+teil(kopf, 0.22, 0.04, 0.22, 0xe0701a, 0, 0.3, -0.12);                   // Haargummi
+for (const sx of [-0.12, 0.12]) teil(kopf, 0.07, 0.08, 0.02, 0x2a2018, sx, 0.0, 0.255);   // Augen
+teil(kopf, 0.05, 0.05, 0.03, 0xd2a07a, 0, -0.06, 0.26);                  // Nase
+for (const sx of [-0.27, 0.27]) teil(kopf, 0.04, 0.1, 0.1, 0xcf9c74, sx, -0.03, 0);   // Ohren
+const gesicht = klotz(0.15, 0.025, 0.02, 0xb8695c); gesicht.position.set(0, 1.69, 0.26);   // Mund
+const arm = () => {
+  const a = klotz(0.3, 0.8, 0.3, SCHWARZ); a.position.set(-0.55, 1.2, 0);
+  teil(a, 0.34, 0.1, 0.34, 0x4a4b51, 0, -0.27, 0);                        // Ärmelbund
+  teil(a, 0.32, 0.17, 0.32, HAUT, 0, -0.36, 0);                            // Hand
+  return a;
+};
+const armL = arm();
+const armR = arm(); armR.position.x = 0.55;
+const bein = (seite) => {
+  const b = klotz(0.38, 0.8, 0.38, HOSE); b.position.set(0.2 * seite, 0.4, 0);
+  teil(b, 0.07, 0.28, 0.22, 0x484a51, 0.2 * seite, 0.0, 0.0);              // Cargotasche außen
+  teil(b, 0.03, 0.8, 0.01, 0x5d5d63, 0.12 * seite, 0.0, 0.195);           // Ziernaht
+  teil(b, 0.3, 0.2, 0.05, 0x4a4c53, 0, -0.1, 0.2);                       // Kniepolstertasche
+  teil(b, 0.4, 0.05, 0.4, 0x25262a, 0, -0.38, 0);                         // Hosensaum über dem Stiefel
+  // Sicherheitsstiefel (Haix-Stil): hoher Schaft, Schutzkappe, kräftige Sohle
+  teil(b, 0.41, 0.3, 0.42, 0x17171a, 0, -0.52, 0.02);                      // Schaft
+  teil(b, 0.41, 0.12, 0.16, 0x2a2a2e, 0, -0.64, 0.26);                     // Zehenkappe
+  teil(b, 0.43, 0.1, 0.62, 0x7a7c83, 0, -0.70, 0.1);                       // Sohle
+  teil(b, 0.43, 0.025, 0.62, 0xe0701a, 0, -0.655, 0.1);                    // Akzentlinie
+  teil(b, 0.12, 0.22, 0.03, 0x55575e, 0, -0.5, 0.235);                     // Schnürung
+  for (let i = 0; i < 4; i++) teil(b, 0.2, 0.02, 0.02, 0xe0701a, 0, -0.42 - i * 0.05, 0.255);   // Schnürhaken
+  return b;
+};
+const beinL = bein(-1), beinR = bein(1);
+for (const t of [armL, armR, beinL, beinR]) {
+  // Drehpunkt an die Schulter bzw. Hüfte legen; angehängte Teile (Hände, Stiefel) wandern mit
+  t.geometry = t.geometry.clone(); t.geometry.translate(0, -0.35, 0); t.position.y += 0.35;
+  for (const k of t.children) k.position.y -= 0.35;
+}
 figur.add(torso, kopf, gesicht, armL, armR, beinL, beinR);
 szene.add(figur);
 
