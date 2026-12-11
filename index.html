@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LF2 Prüfhalle</title>
+<style>
+  :root{
+    --blau:#004993; --blau-hell:#D4EAFA; --orange:#F39100;
+    --ink:#202020; --ink-2:#545454; --line:#DADADA;
+  }
+  html,body{margin:0;height:100%;overflow:hidden;background:#9fc7e8;font-family:"Segoe UI",Arial,sans-serif;color:var(--ink)}
+  canvas{display:block}
+  /* Ort und Stand werden nicht mehr angezeigt (Nutzerwunsch), Elemente bleiben für main.js */
+  #hud{display:none;position:fixed;left:12px;top:12px;background:rgba(255,255,255,.9);border-radius:8px;padding:8px 12px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+  #hud b{color:var(--blau)}
+  #ort{font-weight:600;color:var(--blau)}
+  #hinweis{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--orange);color:#fff;font-weight:600;padding:8px 16px;border-radius:8px;display:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  #steuerung{position:fixed;left:12px;top:12px;background:rgba(255,255,255,.85);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--ink-2)}
+  #panel{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10}
+  #panel .karte{background:#fff;max-width:760px;width:calc(100% - 40px);max-height:85vh;overflow:auto;border-radius:10px;border-top:6px solid var(--blau);padding:20px 24px;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+  #panel.breit .karte{max-width:1250px}
+  #panel h2{margin:0 0 10px;color:var(--blau)}
+  #panel button{background:var(--blau);color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:15px;cursor:pointer}
+  #panel button.zu{background:var(--ink-2);float:right}
+  #ebene{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:20}
+  #ebene .karte{background:#fff;max-width:1250px;width:calc(100% - 40px);max-height:90vh;overflow:auto;border-radius:10px;border-top:6px solid var(--orange);padding:20px 24px;box-shadow:0 6px 30px rgba(0,0,0,.45)}
+  #ebene button{background:var(--blau);color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:15px;cursor:pointer}
+  #ebene button.zu{background:var(--ink-2);float:right}
+  #laden{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--blau);background:#eaf3fb}
+</style>
+</head>
+<body>
+<div id="laden">Lädt ...</div>
+<div id="hud">Ort: <span id="ort">Startraum</span><br>Erledigt: <b id="stand">0 / 3</b></div>
+<div id="hinweis"></div>
+<div id="steuerung">E: benutzen · Tab: Protokoll · Q: Ablaufdiagramm</div>
+<div id="panel"><div class="karte"><button class="zu" id="panelZu">Schließen</button><div id="panelInhalt"></div></div></div>
+<div id="ebene"><div class="karte"><button class="zu" id="ebeneZu">Schließen</button><div id="ebeneInhalt"></div></div></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module">
+// three.js als Modul laden, danach die Spieldateien als klassische Skripte (läuft so auch per Doppelklick ohne Webserver)
+import * as THREE from 'three';
+window.THREE = THREE;
+window.LF2 = { raeume: {} };
+const DATEIEN = ['js/welt.js',
+  'js/raum2/geraete.js', 'js/raum2/messung.js', 'js/raum2/protokoll.js', 'js/raum2/verkabelung.js', 'js/raum2/ansicht.js', 'js/raum2/diagramm.js', 'js/raum2/zertifikat.js', 'js/raum2/klebestation.js',
+  'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js'];
+for (const src of DATEIEN) {
+  await new Promise((ok, fehler) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok;
+    s.onerror = () => { document.getElementById('laden').textContent = 'Datei fehlt: ' + src; fehler(); };
+    document.body.appendChild(s);
+  });
+}
+</script>
+</body>
+</html>
