@@ -14,7 +14,6 @@ const CSS = `
 .gv-info ul{margin:0;padding-left:18px}
 .gv-tipp{position:absolute;pointer-events:none;background:#202020;color:#fff;font-size:12px;padding:3px 6px;border-radius:3px;display:none;white-space:nowrap}
 .gv-status{position:absolute;left:10px;bottom:10px;right:10px;background:rgba(32,32,32,.85);color:#fff;border-radius:4px;padding:6px 10px;font-size:13px;pointer-events:none}
-.gv-hilfe{position:absolute;right:10px;top:10px;font-size:11px;color:#333;background:rgba(255,255,255,.7);padding:3px 6px;border-radius:3px;pointer-events:none}
 .gv-rechts{display:flex;flex-direction:column;gap:10px}
 .gv-box{border:1px solid #dadada;border-radius:6px;padding:8px 10px;font-size:13px}
 .gv-box h4{margin:0 0 6px;color:#004993;font-size:14px}
@@ -50,7 +49,6 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   el.innerHTML = `
     <div class="gv-bild">
       <div class="gv-info"><b>${g.name}</b><ul>${g.info.map(i => `<li>${i}</li>`).join('')}</ul></div>
-      <div class="gv-hilfe">Ziehen: drehen · Stecker ziehen: einstecken · Mausrad oder zwei Finger: zoomen · Klick oder Tippen: Teil benutzen</div>
       <div class="gv-tipp"></div>
       <div class="gv-status"></div>
       <div class="gv-gross" title="Tippen oder klicken zum Schließen"></div>
