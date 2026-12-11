@@ -829,7 +829,11 @@ function aufbauen(ctx) {
         if (!res.ok) {
           zaehle(w.g.id, 'plakette');
           statistik.plakette = (statistik.plakette || 0) + 1; ctx.fortschritt.schreiben('r2_statistik', statistik);
-          await handErklaert(`<h2>Hand 1</h2><p>Stopp! So kann ich das Gerät nicht eintüten.</p><p>${res.text}</p><p>Arbeite die Plakette bitte noch einmal nach. Die Tabelle aus der DGUV Vorschrift 3 hilft dir dabei.</p>`);
+          // erster Fehlversuch: nur Hinweis auf die Tabelle mit Stichwörtern, ab dem zweiten: Erklärung mit richtigem Wert
+          w.fehlversuche = (w.fehlversuche || 0) + 1;
+          await handErklaert(w.fehlversuche < 2
+            ? `<h2>Hand 1</h2><p>Stopp! So kann ich das Gerät nicht eintüten.</p><p>${R2.klebe.hinweis(w.g, res)}</p><p>Arbeite die Plakette bitte noch einmal nach. Mit „DGUV-Tabelle ansehen“ an der Klebestation kannst du die Tabelle aufklappen.</p>`
+            : `<h2>Hand 1</h2><p>Stopp! Das stimmt leider immer noch nicht.</p><p>${res.text}</p><p>${R2.klebe.loesungText(w.g)}</p><p>Arbeite die Plakette bitte noch einmal nach.</p>`);
           w.beschaeftigt = false;
           return;
         }

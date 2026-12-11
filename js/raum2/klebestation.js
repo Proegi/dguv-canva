@@ -47,6 +47,22 @@ function pruefe(g, monat, jahr, h = heute()) {
   return { ok: true, i, text: '' };
 }
 
+// Erster Fehlversuch: Hand 1 verweist nur auf die Tabelle und nennt Stichwörter, keinen Wert
+const STICHWORT = { baustelle: '„Baustellen“', werkstatt: '„Fertigungsstätten“ und „Werkstätten“', buero: '„Büros“' };
+function hinweis(g, res) {
+  const r = regel(g);
+  const richtung = res.i <= 0 ? res.text : res.i > r.hoechst ? 'Deine Prüffrist ist zu lang.' : 'Deine Prüffrist ist kürzer als nötig.';
+  const quote = r.ok
+    ? `Die Fehlerquote in diesem Betriebsbereich liegt unter 2 Prozent. Achte deshalb auf die Stichwörter „Fehlerquote < 2 Prozent“ und „Maximalwerte“ und such dort nach ${STICHWORT[r.bereich]}.`
+    : `Die Fehlerquote in diesem Betriebsbereich liegt über 2 Prozent. Achte deshalb auf das Stichwort „Richtwert“${r.bereich === 'baustelle' ? ' und den Zusatz „auf Baustellen“' : ''}.`;
+  return `${richtung} Schau in der DGUV Vorschrift 3, Tabelle 1 B in die Spalte „Prüffrist Richt und Maximalwerte“. ${quote} Den Einsatzort und die Fehlerquote findest du links in der Info zum Prüfling.`;
+}
+// Ab dem zweiten Fehlversuch: Hand 1 nennt den richtigen Wert
+function loesungText(g, h = heute()) {
+  const r = regel(g), n = h.m - 1 + r.hoechst;
+  return `Richtig wäre eine Prüffrist von ${r.hoechst === 1 ? '1 Monat' : r.hoechst + ' Monaten'}, die nächste Prüfung also im ${pad2(n % 12 + 1)}/${h.j + Math.floor(n / 12)}.`;
+}
+
 // ---------- Prüfplakette zeichnen ----------
 const GROESSE = 520, MITTE = 260;
 function positionen(h) {
@@ -177,5 +193,5 @@ function oeffne(ctx, g, { beiKleben }) {
 }
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { klebe: { regel, pruefe, oeffne, infoHtml, heute, datumText, zeichnePlakette } });
+Object.assign(window.LF2.r2, { klebe: { regel, pruefe, hinweis, loesungText, oeffne, infoHtml, heute, datumText, zeichnePlakette } });
 })();
