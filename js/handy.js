@@ -89,6 +89,28 @@
   const hinweis = document.getElementById('hinweis');
   if (hinweis) hinweis.addEventListener('click', () => { runter('KeyE'); hoch('KeyE'); });
 
+  // Zwei Finger im Bild: zoomen (wird als Mausrad an die Kamera gegeben), dabei dreht die Kamera nicht
+  const finger = new Map();
+  let pinchAbstand = 0;
+  const bildflaeche = () => document.querySelector('body > canvas');
+  addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || e.target !== bildflaeche()) return;
+    finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (finger.size === 2) { const [p, q] = [...finger.values()]; pinchAbstand = Math.hypot(p.x - q.x, p.y - q.y); }
+  }, true);
+  addEventListener('pointermove', e => {
+    if (!finger.has(e.pointerId)) return;
+    finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (finger.size < 2) return;
+    e.stopPropagation();
+    const [p, q] = [...finger.values()], d = Math.hypot(p.x - q.x, p.y - q.y);
+    const c = bildflaeche();
+    if (c && pinchAbstand) c.dispatchEvent(new WheelEvent('wheel', { deltaY: (pinchAbstand - d) * 4 }));
+    pinchAbstand = d;
+  }, true);
+  const fingerWeg = e => { finger.delete(e.pointerId); pinchAbstand = 0; };
+  addEventListener('pointerup', fingerWeg, true); addEventListener('pointercancel', fingerWeg, true);
+
   // Fenster offen: Joystick loslassen, sonst läuft die Figur nach dem Schließen weiter
   setInterval(() => {
     const offen = ['panel', 'ebene'].some(id => { const el = document.getElementById(id); return el && el.style.display === 'flex'; });

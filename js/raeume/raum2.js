@@ -603,20 +603,28 @@ function aufbauen(ctx) {
       x.fillStyle = '#16a34a'; x.beginPath(); x.ellipse(130, 300, 50, 22, 0, 0, 7); x.fill();
       x.fillStyle = '#c81e1e'; x.beginPath(); x.ellipse(270, 300, 50, 22, 0, 0, 7); x.fill();
       x.fillStyle = 'rgba(242,194,0,.8)'; x.fillRect(220, 190, 100, 90); },
+    plakette(x) {
+      x.fillStyle = '#e8801a'; x.beginPath(); x.arc(190, 320, 125, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 3;
+      for (let i = 0; i < 18; i++) { const w = i / 18 * Math.PI * 2; x.beginPath(); x.moveTo(190 + 85 * Math.sin(w), 320 - 85 * Math.cos(w)); x.lineTo(190 + 118 * Math.sin(w), 320 - 118 * Math.cos(w)); x.stroke(); }
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 30px Segoe UI, Arial'; x.fillText('Geprüft', 190, 312); x.font = '22px Segoe UI, Arial'; x.fillText('VDE 0701/0702', 190, 342); x.textAlign = 'left';
+      x.strokeStyle = '#111'; x.lineWidth = 6; x.beginPath(); x.ellipse(268, 238, 26, 22, 0.4, 0, 6.6); x.stroke();
+      x.save(); x.translate(300, 180); x.rotate(0.8); x.fillStyle = '#2b2b2b'; x.fillRect(-12, -70, 24, 90); x.fillStyle = '#111'; x.beginPath(); x.moveTo(-12, 20); x.lineTo(12, 20); x.lineTo(0, 42); x.fill(); x.fillStyle = '#c81e1e'; x.fillRect(-12, -82, 24, 14); x.restore(); },
   };
   const bilder = [
     ['1. Ausrüsten', ['Gleich hier hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Tab öffnest und schließt du in der Halle das Protokoll des Geräts auf dem Prüfplatz, auch während du misst.'], ikon.ausruesten],
     ['2. Untersuchen', ['1. Geh zum Prüfplatz und drück E.', '2. Dreh das Gerät und schau es dir genau an.', '3. Mach die Sichtprüfung.', '4. Finde die Schutzklasse heraus.', '5. Trag Prüfanlass und Schutzklasse ins Protokoll ein.', '6. Kreuze jeden Punkt der Sichtprüfung als i.O. oder n.i.O. an.'], ikon.geraet],
     ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm auf den Metaplanwänden hinter dem Förderband. Mit Q siehst du es jederzeit groß.', 'Je nach Schutzklasse misst du den Schutzleiterwiderstand, den Isolationswiderstand und einen Ableitstrom: Schutzleiterstrom, Berührungsstrom oder Ersatzableitstrom.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
     ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
+    ['5. Plakette kleben', ['Ein Gerät, das besteht, fährt zur Klebestation hinter dem Pult. Geh hin und drück E.', 'Markiere mit dem Edding auf der Prüfplakette Monat und Jahr der nächsten Prüfung.', 'Wie lang die Prüffrist ist, steht in der DGUV Vorschrift 3, Tabelle 1 B. Sie hängt vom Einsatzort ab. Liegt die Fehlerquote im Betriebsbereich unter 2 Prozent, darf die Frist länger sein.', 'Prüf nicht früher als nötig, sonst belastest du den Betrieb unnötig.'], ikon.plakette],
   ];
   // Südwand neben der Eingangstür, von links nach rechts lesbar (Blick nach Süden: Osten ist links).
   // Reihenfolge an der Wand: Bild 1, Halter, Bild 2, Bild 3, dann um die Ecke Bild 4.
   // Zwischen Bild 1 und 2 hängen Messgerät und Klemmbrett.
-  // Bild 4 hängt an der Westwand gleich um die Ecke
+  // Bild 4 hängt an der Westwand gleich um die Ecke, Bild 5 daneben (vor der Anlieferklappe)
   bilder.forEach(([t, abs, ik], i) => i < 3
     ? wandbild(gemaelde(t, abs, ik), 4.6, 3.41, [-10.1, -17.8, -22.7][i], 2.5, -3.2, Math.PI)
-    : wandbild(gemaelde(t, abs, ik), 4.6, 3.41, WEST + 0.2, 2.5, -7.0, Math.PI / 2));
+    : wandbild(gemaelde(t, abs, ik), 4.6, 3.41, WEST + 0.2, 2.5, [-5.8, -11.0][i - 3], Math.PI / 2));
 
   // ---------- Geräteablauf ----------
   function setzeGeraetAuf(x, y, z) { aktuell.modell.gruppe.position.set(x, y, z); }

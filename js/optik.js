@@ -110,6 +110,52 @@ function prueflingeAufwerten() {
 // Handy und Tablet: weniger Pixel und kleinere Schattenkarte, damit es flüssig bleibt
 const handy = matchMedia('(pointer: coarse)').matches;
 
+
+// ---------- Durchsicht: Wände und Dach bekommen ein rundes Loch, wenn sie die Figur verdecken ----------
+// Das Loch sitzt im Bild um die Figur, nur Flächen vor der Figur werden ausgeschnitten (weicher, gerasterter Rand).
+const DS = { uMitte: { value: new THREE.Vector2() }, uRadius: { value: 0 }, uTiefe: { value: 0 } };
+const dsHindernisse = [];
+function durchsichtig(material) {
+  if (material.userData.durchsicht) return material;
+  material.userData.durchsicht = true;
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, DS);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSichtZ;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSichtZ = -mvPosition.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uMitte; uniform float uRadius; uniform float uTiefe; varying float vSichtZ;')
+      .replace('void main() {', `void main() {
+  if (uRadius > 1.0 && vSichtZ < uTiefe) {
+    float d = distance(gl_FragCoord.xy, uMitte) / uRadius;
+    float n = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+    if (d < 1.0 && n < 1.0 - smoothstep(0.82, 1.0, d)) discard;
+  }`);
+  };
+  material.customProgramCacheKey = () => 'durchsicht';
+  return material;
+}
+function durchsichtHindernis(mesh) { dsHindernisse.push(mesh); durchsichtig(mesh.material); }
+const dsStrahl = new THREE.Raycaster(), dsV = new THREE.Vector3(), dsGroesse = new THREE.Vector2();
+let dsStaerke = 0;
+// einmal pro Bild aus main.js: kamera, Position der Figur (Füße), dt
+function durchsichtAktualisieren(renderer, kamera, figur, dt) {
+  kamera.updateMatrixWorld();
+  let verdeckt = false;
+  for (const h of [0.3, 1.2, 2.0]) {
+    dsV.set(figur.x, figur.y + h, figur.z);
+    const dist = dsV.distanceTo(kamera.position);
+    dsStrahl.set(kamera.position, dsV.clone().sub(kamera.position).normalize()); dsStrahl.far = dist - 0.4;
+    if (dsStrahl.intersectObjects(dsHindernisse, false).length) { verdeckt = true; break; }
+  }
+  dsStaerke += ((verdeckt ? 1 : 0) - dsStaerke) * Math.min(1, dt * 8);
+  renderer.getDrawingBufferSize(dsGroesse);
+  dsV.set(figur.x, figur.y + 1.1, figur.z);
+  const tiefe = -dsV.clone().applyMatrix4(kamera.matrixWorldInverse).z;
+  dsV.project(kamera);
+  DS.uMitte.value.set((dsV.x * 0.5 + 0.5) * dsGroesse.x, (dsV.y * 0.5 + 0.5) * dsGroesse.y);
+  DS.uRadius.value = dsStaerke * dsGroesse.y * 0.26;
+  DS.uTiefe.value = tiefe - 0.8;
+}
+
 // Licht, Schatten und Himmel einrichten (einmal aus main.js)
 function einrichten(renderer, szene) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -157,5 +203,5 @@ function schatten(wurzel) {
   });
 }
 
-window.LF2.optik = { textur, weltUV, material, toenung, einrichten, schatten, umgebung, fein, handy };
+window.LF2.optik = { textur, weltUV, material, toenung, einrichten, schatten, umgebung, fein, handy, durchsichtig, durchsichtHindernis, durchsichtAktualisieren };
 })();

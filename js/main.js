@@ -105,7 +105,7 @@ const spieler = { x: 0, y: 0, z: 14, vy: 0, richtung: Math.PI, radius: 0.45 };
 const tasten = new Set();
 const tastenAktionen = {};   // code -> [fn], von Räumen über ctx.taste() angemeldet
 const jedesBildListe = [];   // fn(dt), von Räumen über ctx.jedesBild() angemeldet
-let kamYaw = 0, kamPitch = 0.45, kamAbstand = 7;
+let kamYaw = 0, kamPitch = 0.45, kamAbstand = 3;   // Start ganz nah an der Figur (stärkster Zoom)
 const immerTasten = {};      // code -> [fn], laufen auch bei offenem Fenster (z. B. Tab für das Protokoll)
 let panelOffen = false;
 let gesperrt = false;          // Steuerung während Zwischensequenzen aus
@@ -341,7 +341,8 @@ function schritt(dt) {
   const richtung = new THREE.Vector3(
     Math.sin(kamYaw) * Math.cos(kamPitch), Math.sin(kamPitch), Math.cos(kamYaw) * Math.cos(kamPitch));
   strahl.set(ziel, richtung); strahl.far = kamAbstand;
-  const treffer = strahl.intersectObjects(welt.kameraHindernisse, false)[0];
+  // Canva-Fassung: Mit Durchsicht bleibt die Kamera auf Abstand, verdeckende Wände bekommen ein Loch (js/optik.js)
+  const treffer = window.LF2.optik?.durchsichtAktualisieren ? null : strahl.intersectObjects(welt.kameraHindernisse, false)[0];
   const abstand = treffer ? Math.max(0.5, treffer.distance - 0.3) : kamAbstand;
   kamera.position.copy(ziel).addScaledVector(richtung, abstand);
   kamera.lookAt(ziel);
@@ -360,6 +361,7 @@ function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - zuletzt) / 1000);
   zuletzt = jetzt;
   if (!panelOffen && !ebeneOffen) schritt(dt);
+  if (window.LF2.optik?.durchsichtAktualisieren) window.LF2.optik.durchsichtAktualisieren(renderer, kamera, spieler, dt);
   renderer.render(szene, kamera);
   requestAnimationFrame(schleife);
 }

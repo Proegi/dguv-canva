@@ -164,6 +164,14 @@ function oeffne(ctx, g, { beiKleben }) {
     zeichnePlakette(kopie, h, { monat: st.monat, jahr: st.jahr, hover: null });
     beiKleben({ ...res, monat: st.monat, jahr: st.jahr, canvas: kopie });
   };
+  // Versteckter Debug (dreimal auf den Rand über dem Fenster klicken, siehe js/raum2/protokoll.js):
+  // markiert die zulässige Frist, aufkleben muss man selbst
+  el.dataset.debug = '1';
+  el.debugAusfuellen = () => {
+    const n = h.m - 1 + regel(g).hoechst;
+    st.monat = n % 12 + 1; st.jahr = h.j + Math.floor(n / 12); neu();
+  };
+  window.LF2.r2.protokoll?.debugRandEinbauen?.();
   neu();
   ctx.zeigePanel(el, null, { breit: true });
 }

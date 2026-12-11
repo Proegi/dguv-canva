@@ -69,9 +69,11 @@ function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
       const sl = horizontal ? new THREE.BoxGeometry(laenge + DICKE + 0.04, 0.14, DICKE + 0.04) : new THREE.BoxGeometry(DICKE + 0.04, 0.14, laenge + DICKE + 0.04);
       const leiste = new THREE.Mesh(sl, SOCKEL);
       leiste.position.set(m.position.x, 0.07, m.position.z);
+      O.durchsichtig(SOCKEL);
       welt.szene.add(leiste);
     }
     if (mat.map) O.weltUV(m, 1.2);
+    if (O && O.durchsichtHindernis) O.durchsichtHindernis(m);
     welt.szene.add(m);
     welt.kameraHindernisse.push(m);
   }
@@ -83,7 +85,11 @@ function boden(welt, r) {
   // Bodenbelag je Raum (Canva-Texturen), Raumfarbe als leichte Tönung
   const BELAG = { start: ['holz', 0.2, 3], raum1: ['gummi', 0.35, 2], raum2: ['hallenboden', 0.15, 5], raum3: ['hallenboden', 0.3, 5], flur: ['terrazzo', 0.1, 3] };
   const b = BELAG[r.id];
-  const mat = O && b && O.textur(b[0]) ? O.material(b[0], O.toenung(r.farbe, b[1])) : new THREE.MeshLambertMaterial({ color: r.farbe });
+  let mat = O && b && O.textur(b[0]) ? O.material(b[0], O.toenung(r.farbe, b[1])) : new THREE.MeshLambertMaterial({ color: r.farbe });
+  // Hallenboden und Terrazzo: versiegelt, mit leichtem Glanz und Spiegelung
+  if (mat.map && (b[0] === 'hallenboden' || b[0] === 'terrazzo'))
+    mat = new THREE.MeshPhysicalMaterial({ color: mat.color.clone().multiplyScalar(0.9), map: mat.map, roughness: 0.75, metalness: 0,
+      clearcoat: 0.3, clearcoatRoughness: 0.3, envMap: O.textur('himmel'), envMapIntensity: 0.18 });   // eigene, schwache Spiegelung statt der Studio-Umgebung
   const m = new THREE.Mesh(geo, mat);
   m.position.set((r.x1 + r.x2) / 2, -0.1, (r.z1 + r.z2) / 2);
   if (mat.map) O.weltUV(m, b[2]);
@@ -143,11 +149,36 @@ function baueWelt(szene) {
   wand(welt, 10, 3, 10, 21, [], W);
   wand(welt, -10, 21, 10, 21, [], W);
 
+  // Canva-Fassung: Dach über allen Räumen und dem Flur. Es wirft keinen Schatten, damit die Sonne weiter
+  // in die Räume scheint. Verdeckt es die Figur, schneidet die Durchsicht ein Loch hinein (js/optik.js).
+  if (O && O.durchsichtHindernis) {
+    const dachMat = O.textur('hallenboden') ? O.material('hallenboden', 0x9aa0a8) : new THREE.MeshLambertMaterial({ color: 0x9aa0a8 });
+    const attikaMat = new THREE.MeshLambertMaterial({ color: 0x6d737b });
+    O.durchsichtig(attikaMat);
+    for (const r of [...RAEUME, FLUR]) {
+      const w = r.x2 - r.x1 + DICKE, d = r.z2 - r.z1 + DICKE;
+      const dach = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), dachMat);
+      dach.position.set((r.x1 + r.x2) / 2, WANDHOEHE + 0.125, (r.z1 + r.z2) / 2);
+      dach.castShadow = false; dach.receiveShadow = true; dach.userData.optikFertig = true;
+      if (dachMat.map) O.weltUV(dach, 5);
+      O.durchsichtHindernis(dach);
+      szene.add(dach);
+      // Attika: schmaler Rand ums Dach
+      for (const [aw, ad, ax, az] of [[w, 0.2, 0, -d / 2], [w, 0.2, 0, d / 2], [0.2, d, -w / 2, 0], [0.2, d, w / 2, 0]]) {
+        const a = new THREE.Mesh(new THREE.BoxGeometry(aw, 0.35, ad), attikaMat);
+        a.position.set(dach.position.x + ax, WANDHOEHE + 0.42, dach.position.z + az);
+        a.castShadow = false; a.userData.optikFertig = true;
+        szene.add(a);
+      }
+    }
+  }
+
   // Türschilder auf der Flurseite
   for (const r of RAEUME) {
     const s = schild(r.tuerschild ?? r.name, '#' + (r.schildfarbe ?? r.farbe).toString(16).padStart(6, '0'), r.schildbreite);
     if (r.tuer.z > 0) { s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z - 0.17); s.rotation.y = Math.PI; }
     else s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z + 0.17);
+    if (O && O.durchsichtig) O.durchsichtig(s.material);
     szene.add(s);
   }
   return welt;

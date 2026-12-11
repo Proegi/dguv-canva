@@ -140,9 +140,10 @@ function luecken(d) {
   return offen;
 }
 
-// Versteckter Debug: dreimal kurz hintereinander auf den farbigen Rand über dem Protokoll klicken,
+// Versteckter Debug: dreimal kurz hintereinander auf den farbigen Rand über dem Fenster klicken,
 // etwa 5 mm vom linken Ende (Klicks höchstens einen halben Zentimeter voneinander entfernt).
-// Füllt das Protokoll richtig aus und gibt das Pult frei.
+// Gilt für jedes Fenster mit data-debug und debugAusfuellen(): Protokoll (füllt es richtig aus, Pult frei)
+// und Klebestation (markiert Monat und Jahr richtig).
 function debugRandEinbauen() {
   if (debugRandEinbauen.da) return;
   debugRandEinbauen.da = true;
@@ -150,7 +151,7 @@ function debugRandEinbauen() {
   let klicks = [];
   document.addEventListener('pointerdown', e => {
     const karte = e.target.closest && e.target.closest('#ebene .karte, #panel .karte');
-    const prot = karte && karte.querySelector('[data-art="protokoll"]');
+    const prot = karte && karte.querySelector('[data-debug]');
     if (!prot || !prot.debugAusfuellen) return;
     const r = karte.getBoundingClientRect();
     const rand = parseFloat(getComputedStyle(karte).borderTopWidth) || 6;
@@ -164,16 +165,15 @@ function debugRandEinbauen() {
 }
 
 // Öffnet das Protokoll als eigene Ebene (geht auch über der Geräteansicht).
-// beiDruck() wird nach "PDF speichern" aufgerufen, beiDebug() nach dem Debug-Knopf.
+// beiDruck() wird nach "PDF speichern" aufgerufen, beiDebug() nach dem versteckten Debug (Dreifachklick auf den Rand).
 function oeffne(ctx, g, { beiDruck, beiDebug }) {
   cssEinbauen();
   debugRandEinbauen();
   const schluessel = 'r2_prot_' + g.id;
   const daten = umstellen(ctx.fortschritt.lesen(schluessel, {}));
-  const el = document.createElement('div'); el.dataset.art = 'protokoll';
+  const el = document.createElement('div'); el.dataset.art = 'protokoll'; el.dataset.debug = '1';
   function zeichne() {
-    el.innerHTML = `<div class="pk-oben"><button type="button" class="debug">Debug: richtig ausfüllen</button></div>`
-      + html(g, daten)
+    el.innerHTML = html(g, daten)
       + `<div class="pk-frage" style="display:none"></div>
       <div class="pk-leiste"><button type="button" class="grau leeren">Protokoll leeren</button><button type="button" class="pdf">PDF speichern</button></div>`;
     el.querySelectorAll('input, select').forEach(i => i.addEventListener(i.type === 'text' ? 'input' : 'change', () => {
@@ -195,12 +195,6 @@ function oeffne(ctx, g, { beiDruck, beiDebug }) {
       for (const k of Object.keys(daten)) delete daten[k];
       ctx.fortschritt.schreiben(schluessel, daten); zeichne();
     });
-    el.querySelector('.debug').onclick = () => {
-      for (const k of Object.keys(daten)) delete daten[k];
-      Object.assign(daten, musterDaten(g));
-      ctx.fortschritt.schreiben(schluessel, daten); zeichne();
-      beiDebug?.();
-    };
   }
   el.debugAusfuellen = () => {
     for (const k of Object.keys(daten)) delete daten[k];
@@ -354,5 +348,5 @@ function pruefeMangel(g, d) {
 }
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, pruefeMangel, unnoetig, messungen, luecken, druckeSeite, MESS_NAME } });
+Object.assign(window.LF2.r2, { protokoll: { debugRandEinbauen, oeffne, html, musterDaten, pruefe, pruefeMangel, unnoetig, messungen, luecken, druckeSeite, MESS_NAME } });
 })();
