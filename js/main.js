@@ -36,6 +36,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+if (window.LF2.optik) window.LF2.optik.einrichten(renderer, szene);
 const welt = baueWelt(szene);
 
 // ---------- Spielfigur (Klötzchen-Avatar) ----------
@@ -321,6 +322,8 @@ function schleife(jetzt) {
 // Zugriff für Tests in der Browserkonsole
 window.LF2.spiel = { spieler, kamera: (yaw, pitch, abstand) => { kamYaw = yaw; kamPitch = pitch; if (abstand) kamAbstand = abstand; }, benutze };
 document.getElementById('laden').remove();
+// Schatten für alle Modelle, auch für später erzeugte (Geräte auf dem Förderband)
+if (window.LF2.optik) { window.LF2.optik.schatten(szene); setInterval(() => window.LF2.optik.schatten(szene), 500); }
 requestAnimationFrame(schleife);
 
 })();

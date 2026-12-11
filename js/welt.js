@@ -26,6 +26,8 @@ const OEFFNUNGEN = {
   '-27,-19,-27,-3': [{ m: -15, b: 2.4, u: 0.6, o: 2.6 }],                     // Anlieferklappe Förderband
 };
 
+const SOCKEL = new THREE.MeshLambertMaterial({ color: 0x5a5d63 });
+
 function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
   const horizontal = z1 === z2;
   const a = horizontal ? Math.min(x1, x2) : Math.min(z1, z2);
@@ -45,7 +47,8 @@ function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
     start = e;
   }
   stuecke.push([start, b, 0, WANDHOEHE, true]);
-  const mat = new THREE.MeshLambertMaterial({ color: farbe });
+  const O = window.LF2.optik;
+  const mat = O && O.textur('wand') ? O.material('wand', farbe) : new THREE.MeshLambertMaterial({ color: farbe });
   for (const [s, e, y0, y1, kollision, unsichtbar] of stuecke) {
     const laenge = e - s;
     if (laenge <= 0.01) continue;
@@ -62,6 +65,13 @@ function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
       welt.kollider.push({ x1: bb.min.x, x2: bb.max.x, z1: bb.min.z, z2: bb.max.z, y2: unsichtbar ? 99 : bb.max.y });
     }
     if (unsichtbar) continue;
+    if (mat.map && y0 === 0) {
+      const sl = horizontal ? new THREE.BoxGeometry(laenge + DICKE + 0.04, 0.14, DICKE + 0.04) : new THREE.BoxGeometry(DICKE + 0.04, 0.14, laenge + DICKE + 0.04);
+      const leiste = new THREE.Mesh(sl, SOCKEL);
+      leiste.position.set(m.position.x, 0.07, m.position.z);
+      welt.szene.add(leiste);
+    }
+    if (mat.map) O.weltUV(m, 1.2);
     welt.szene.add(m);
     welt.kameraHindernisse.push(m);
   }
@@ -69,8 +79,14 @@ function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
 
 function boden(welt, r) {
   const geo = new THREE.BoxGeometry(r.x2 - r.x1, 0.2, r.z2 - r.z1);
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: r.farbe }));
+  const O = window.LF2.optik;
+  // Bodenbelag je Raum (Canva-Texturen), Raumfarbe als leichte Tönung
+  const BELAG = { start: ['holz', 0.2, 3], raum1: ['gummi', 0.35, 2], raum2: ['hallenboden', 0.15, 5], raum3: ['hallenboden', 0.3, 5], flur: ['terrazzo', 0.1, 3] };
+  const b = BELAG[r.id];
+  const mat = O && b && O.textur(b[0]) ? O.material(b[0], O.toenung(r.farbe, b[1])) : new THREE.MeshLambertMaterial({ color: r.farbe });
+  const m = new THREE.Mesh(geo, mat);
   m.position.set((r.x1 + r.x2) / 2, -0.1, (r.z1 + r.z2) / 2);
+  if (mat.map) O.weltUV(m, b[2]);
   welt.szene.add(m);
 }
 
@@ -94,8 +110,11 @@ function baueWelt(szene) {
   const welt = { szene, kollider: [], kameraHindernisse: [] };
 
   // Außengelände, damit man durch Fenster und Klappen nicht ins Leere schaut
-  const gras = new THREE.Mesh(new THREE.BoxGeometry(400, 0.2, 400), new THREE.MeshLambertMaterial({ color: 0x7cae5a }));
+  const O = window.LF2.optik;
+  const gras = new THREE.Mesh(new THREE.BoxGeometry(400, 0.2, 400),
+    O && O.textur('rasen') ? O.material('rasen', 0xffffff) : new THREE.MeshLambertMaterial({ color: 0x7cae5a }));
   gras.position.y = -0.12;
+  if (gras.material.map) O.weltUV(gras, 6);
   szene.add(gras);
 
   for (const r of [...RAEUME, FLUR]) boden(welt, r);

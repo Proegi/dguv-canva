@@ -1,4 +1,6 @@
-# CLAUDE.md: LF2 Prüfhalle (Lernspiel FvT LF2)
+# CLAUDE.md: DGUV HQ (Canva-Fassung der LF2 Prüfhalle)
+
+Diese Fassung ist eine Kopie des Lernspiels `../Lernspiel` (Repo Proegi/LF2-Pruefhalle) für die grafische Überarbeitung mit three.js und Canva-Texturen. Repo: github.com/Proegi/dguv-canva, Pages: https://proegi.github.io/dguv-canva/. Änderungen hier fließen nicht automatisch ins Original zurück.
 
 Projektbeschreibung für Claude (bzw. jedes KI-Werkzeug), das an diesem Repo mitarbeitet. Bitte vor der ersten Änderung vollständig lesen.
 
@@ -21,7 +23,7 @@ Fremde Räume nicht verändern. Wenn für den eigenen Raum etwas am Spielkern fe
 ## Wichtigste Regeln
 
 1. Eigener Branch. Arbeite nie direkt auf `main`. Lege einen eigenen Branch an (z. B. `kollege/raum1`), committe dort und stelle einen Pull Request. `main` ist das, was auf GitHub Pages live läuft.
-2. Minimalistisches, aber erkennbares 3D. Wir arbeiten vorerst bewusst schlicht: Quader und einfache Grundkörper, flache Farben, kein Texturen-Aufwand, keine Postprocessing-Effekte, keine Addons. Gegenstände müssen trotzdem erkennbar sein (ein Scheinwerfer muss als Scheinwerfer, eine Kabeltrommel als Kabeltrommel durchgehen). Die aufwendige grafische Überarbeitung mit three.js (Licht, Schatten, Materialien, Effekte) kommt erst später und wird ausdrücklich angesagt. Bis dahin nicht vorgreifen.
+2. Grafische Überarbeitung läuft (seit 2026-12-11, nur in dieser Kopie): Texturen, Licht und Schatten sind erlaubt. Texturen stammen aus Canva (KI-Bildgenerierung, Free-Kontingent pro Monat begrenzt) und liegen als Quellbilder in `bilder/texturen/`. Gegenstände müssen weiterhin erkennbar sein.
 3. Ein Raum, eigene Dateien. Jeder Raum steckt in `js/raeume/<raum>.js`, größere Räume lagern Teile in einen eigenen Ordner aus (z. B. `js/raum2/`). So können mehrere Leute parallel an verschiedenen Räumen arbeiten, ohne sich in die Quere zu kommen. Änderungen an `js/main.js` oder `js/welt.js` (Spielkern, Grundriss) nur, wenn wirklich nötig, und im Pull Request begründen.
 
 ## Technik
@@ -30,6 +32,7 @@ Fremde Räume nicht verändern. Wenn für den eigenen Raum etwas am Spielkern fe
 - three.js wird in `index.html` als Modul geladen und als `window.THREE` bereitgestellt. Die Spieldateien sind klassische Skripte (keine ES-Module, kein `import`/`export`), damit `index.html` auch per Doppelklick ohne Webserver startet. Jede Datei ist in `(() => { ... })();` gekapselt und meldet sich über `window.LF2` an. Neue Dateien in die Liste `DATEIEN` in `index.html` eintragen.
 - Kein Build-Schritt, keine npm-Abhängigkeiten.
 - Spielstand in `localStorage` mit Präfix `lf2spiel_`.
+- Optik: `js/optik.js` (Tone Mapping, Sonne mit Schatten, Himmel, Weltkoordinaten-UVs, Schatten auch für später erzeugte Modelle). `js/texturen.js` enthält die Texturen als Data-URLs, weil WebGL über file:// keine Bilddateien laden darf. Neu erzeugen mit einem Pack-Skript: Bild nach `bilder/texturen/NAME.jpg`, dann als `NAME: 'data:image/jpeg;base64,...'` in `texturen.js` eintragen. Bodenbelag je Raum steht in `BELAG` in `welt.js`, Wände nutzen `wand`. Der Himmel ist selbst erzeugt (kein Canva).
 
 ## Aufbau
 
