@@ -99,7 +99,7 @@ for (const t of [armL, armR, beinL, beinR]) {
 figur.add(torso, kopf, gesicht, armL, armR, beinL, beinR);
 szene.add(figur);
 
-const spieler = { x: 0, y: 0, z: 14, vy: 0, richtung: Math.PI, radius: 0.45 };
+const spieler = { x: -6, y: 0, z: -0.5, vy: 0, richtung: Math.PI, radius: 0.45 };
 
 // ---------- Eingabe ----------
 const tasten = new Set();
