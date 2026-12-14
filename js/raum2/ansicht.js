@@ -25,6 +25,12 @@ const CSS = `
 .gv-wie details p{margin:2px 0 6px;line-height:1.35}
 .gv-wie>details>summary{font-size:14px;color:#004993}
 .gv-ohne{background:#fff4d6;border:1px solid #f39100;border-radius:6px;padding:10px;font-size:13px}
+@keyframes gvBlink{0%,100%{box-shadow:0 0 0 0 rgba(243,145,0,0)}50%{box-shadow:0 0 0 6px rgba(243,145,0,.95)}}
+.gv-blink{animation:gvBlink 1s infinite;outline:2px solid #f39100;outline-offset:1px}
+.gv-guide{position:absolute;left:10px;right:10px;bottom:46px;background:#fff4d6;border:2px solid #f39100;border-radius:6px;padding:8px 10px;font-size:14px;z-index:2;display:flex;gap:10px;align-items:center;cursor:default}
+.gv-guide span{flex:1}
+#panel .gv-guide button{background:#f39100;color:#000;border:0;border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+#panel .gv-guide button.aus{background:#888;color:#fff}
 @media (max-width:900px){.gv{grid-template-columns:1fr}}
 `;
 
@@ -268,7 +274,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     }
     gross.onclick = () => { gross.style.display = 'none'; };
   }
-  let bedien = null;
+  let bedien = null, guide = null;
   if (hatMessgeraet) {
     const mgBox = document.createElement('div'); rechts.appendChild(mgBox);
     bedien = R2.baueBedienfeld(mgBox, g, z, { beiAenderung: zeigeStatus });
@@ -300,7 +306,35 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     modell.setzeBetrieb(R2.imBetrieb(g, z));
     verk.setze(z, { pgDa: hatMessgeraet, spitze: spitze.visible ? spitze : null });
     bedien?.aktualisiere();
+    guide?.aktualisiere();
     zeigeStatus();
+  }
+
+  // ---------- Blinkende Einführung bei der allerersten Messung ----------
+  if (hatMessgeraet && !ctx.fortschritt.lesen('r2_guide_fertig', false)) {
+    const q = (s) => el.querySelector(s);
+    const SCHRITTE = [
+      { text: 'Zieh den Netzstecker des Prüflings im Bild auf die Prüfsteckdose am Prüfgerät.', fertig: () => z.stecker !== 'aus', blink: () => [anschluss, q('.mg-dose .dose')] },
+      { text: 'Braucht deine Messung eine Prüfspitze, klick im Bild auf die Stelle am Gerät, an die sie soll.', fertig: () => !!z.sonde, weiter: 'Ohne Prüfspitze weiter', blink: () => [anschluss, q('.mg-dose .buchse')] },
+      { text: 'Stell den Drehschalter am Prüfgerät auf die Messung, die du machen willst. Welche das ist, zeigt dir das Ablaufdiagramm.', fertig: () => z.modus !== 'aus', blink: () => [q('.mg-dreh')] },
+      { text: 'Drück START und lies den Wert am Display ab.', fertig: () => !!z.anzeige, blink: () => [q('.mg-start .start')] },
+      { text: 'Trag Grenzwert, Messwert und Bewertung ins Protokoll ein. Das Protokoll öffnest du mit Tab.', weiter: 'Verstanden', blink: () => [protokoll ? rechts.firstElementChild : null] },
+    ];
+    const leiste = document.createElement('div'); leiste.className = 'gv-guide';
+    leiste.innerHTML = '<span></span><button type="button" class="weiter"></button><button type="button" class="aus">Hilfe ausblenden</button>';
+    bild.appendChild(leiste);
+    let s = 0, blinkend = [];
+    const ende = () => { blinkend.forEach(b => b.classList.remove('gv-blink')); leiste.remove(); guide = null; ctx.fortschritt.schreiben('r2_guide_fertig', true); };
+    guide = { aktualisiere() {
+      while (s < SCHRITTE.length - 1 && SCHRITTE[s].fertig()) s++;
+      const st = SCHRITTE[s];
+      blinkend.forEach(b => b.classList.remove('gv-blink'));
+      blinkend = st.blink().filter(Boolean); blinkend.forEach(b => b.classList.add('gv-blink'));
+      leiste.querySelector('span').textContent = `Schritt ${s + 1} von ${SCHRITTE.length}: ${st.text}`;
+      const w = leiste.querySelector('.weiter'); w.style.display = st.weiter ? '' : 'none'; w.textContent = st.weiter || '';
+    } };
+    leiste.querySelector('.weiter').onclick = () => { if (s === SCHRITTE.length - 1) ende(); else { s++; guide.aktualisiere(); } };
+    leiste.querySelector('.aus').onclick = ende;
   }
 
   // ---------- Schleife ----------

@@ -51,6 +51,9 @@ function html(geraete, statistik) {
       <tr><td>Prüfplaketten, die an der Klebestation nachgearbeitet werden mussten</td><td class="z">${s.plakette || 0}</td></tr>
       <tr><td>Debug-Knopf im Protokoll benutzt</td><td class="z">${s.debug || 0}</td></tr>
     </table>
+    <h3>Verratene Lösungen</h3>
+    ${(s.verraten || []).length ? `<table><tr><th>Gerät</th><th class="z">Fehlabgabe Nr.</th><th>Anlass</th><th>Verratene Lösung</th></tr>${(s.verraten || []).map(v => `<tr><td>${(geraete.find(g => g.id === v.id) || {}).name || v.id}</td><td class="z">${v.nr}</td><td>${v.art}</td><td>${v.texte.join('<br>')}</td></tr>`).join('')}</table>`
+      : '<p>Es wurde keine Lösung verraten (die Hilfen bei den ersten Geräten ausgenommen).</p>'}
     <h3>Gründe für zurückgegebene Protokolle</h3>
     ${gruende.length ? `<table><tr><th>Bereich im Protokoll</th><th class="z">Anzahl</th></tr>${gruende.map(([k, n]) => `<tr><td>${k}</td><td class="z">${n}</td></tr>`).join('')}</table>`
       : '<p>Kein Protokoll musste neu ausgefüllt werden.</p>'}

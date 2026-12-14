@@ -125,7 +125,20 @@ const GERAETE = [
 
 // ---------- Bauhelfer ----------
 function mat(farbe, extra = {}) { return new THREE.MeshLambertMaterial({ color: farbe, ...extra }); }
-function teil(mesh, teilTyp, name) { mesh.userData.teil = teilTyp; mesh.userData.name = name; return mesh; }
+function teil(mesh, teilTyp, name) {
+  mesh.userData.teil = teilTyp; mesh.userData.name = name;
+  if (teilTyp === 'schalter') {
+    // Unsichtbare, größere Trefferfläche: Der Schalter lässt sich klar von der Prüfspitzen-Auswahl abgrenzen
+    mesh.geometry.computeBoundingBox();
+    const s = mesh.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
+    const duenn = s.indexOf(Math.min(...s));
+    const m = s.map((v, i) => i === duenn ? v + 0.03 : Math.max(v + 0.05, 0.09));
+    const treffer = new THREE.Mesh(new THREE.BoxGeometry(m[0], m[1], m[2]), new THREE.MeshBasicMaterial({ visible: false }));
+    treffer.userData.teil = 'schalter'; treffer.userData.name = name; treffer.userData.teilname = name;
+    mesh.add(treffer);
+  }
+  return mesh;
+}
 function box(g, w, h, d, farbe, x, y, z, teilTyp, name) {
   const m = teil(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(farbe)), teilTyp, name);
   m.position.set(x, y, z); g.add(m); return m;
@@ -139,14 +152,10 @@ function zyl(g, r, l, farbe, x, y, z, achse, teilTyp, name, segmente = 20) {
 }
 // Leitung als Folge von Zylindern durch die Punkte
 function leitung(g, punkte, farbe = 0x111111, r = 0.018, name = 'Anschlussleitung') {
-  for (let i = 0; i < punkte.length - 1; i++) {
-    const a = new THREE.Vector3(...punkte[i]), b = new THREE.Vector3(...punkte[i + 1]);
-    const l = a.distanceTo(b);
-    const m = teil(new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), mat(farbe)), 'leitung', name);
-    m.position.copy(a).add(b).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    g.add(m);
-  }
+  // Weich geschwungene Leitung (keine Knicke, die wie ein Schaden aussehen)
+  const kurve = new THREE.CatmullRomCurve3(punkte.map(p => new THREE.Vector3(...p)), false, 'centripetal');
+  const m = teil(new THREE.Mesh(new THREE.TubeGeometry(kurve, 72, r, 12, false), mat(farbe)), 'leitung', name);
+  g.add(m);
 }
 function schraube(g, x, y, z, achse = 'z', name = 'Erdungsschraube') {
   const s = zyl(g, 0.022, 0.03, 0xd8d8d8, x, y, z, achse, 'pe', name, 12);

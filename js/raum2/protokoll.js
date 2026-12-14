@@ -127,7 +127,8 @@ function luecken(d) {
   const leer = (n) => !(d[n] || '').trim();
   const offen = ['pruefart', 'sk'].filter(leer);
   const zeilen = Array.from({ length: ZEILEN }, (_, i) => 'z' + (i + 1));
-  const nio = SICHT.some(([k]) => d['s_' + k] === 'nio') || zeilen.some(z => d[z + '_e'] === 'nio');
+  // n.i.O. in einer Messzeile zählt nur, wenn die Zeile auch eine Messung mit Messwert enthält
+  const nio = SICHT.some(([k]) => d['s_' + k] === 'nio') || zeilen.some(z => d[z + '_e'] === 'nio' && !leer(z + '_art') && !leer(z + '_mw'));
   if (!nio) {
     for (const [k] of SICHT) if (leer('s_' + k)) offen.push('s_' + k);
     const teile = (z) => [z + '_art', z + '_gw', z + '_mw', z + '_e'];
@@ -184,6 +185,18 @@ function oeffne(ctx, g, { beiDruck, beiDebug }) {
         el.querySelectorAll(`.einheit[data-zeile="${z}"]`).forEach(s => { s.textContent = MESS_EINHEIT[i.value] || ''; });
       }
     }));
+    // Zweiter Klick auf eine schon gesetzte Auswahl nimmt sie wieder zurück
+    el.querySelectorAll('input[type=radio]').forEach(r => {
+      let warAn = false;
+      const quelle = r.closest('label') || r;
+      quelle.addEventListener('pointerdown', () => { warAn = r.checked; });
+      quelle.addEventListener('pointerleave', () => { warAn = false; });
+      r.addEventListener('click', () => {
+        if (!warAn) return;
+        warAn = false; r.checked = false; daten[r.name] = ''; ctx.fortschritt.schreiben(schluessel, daten);
+        el.querySelectorAll(`[name="${r.name}"]`).forEach(x => x.closest('td').classList.remove('offen'));
+      });
+    });
     el.querySelector('.pdf').onclick = () => {
       const offen = luecken(daten);
       if (!offen.length) { drucken(); return; }
@@ -296,9 +309,16 @@ function musterDaten(g) {
 function unnoetig(g, d) {
   if (!sichtOk(g)) return [];
   const f = [], belegt = new Set();
-  for (const m of messungen(umstellen(d))) {
+  // Gewertet wird nur, wo auch ein Messwert eingetragen ist
+  const liste = messungen(umstellen(d)).filter(m => (m.mw || '').trim() !== '');
+  const iso = liste.some(m => m.k === 'riso');
+  for (const m of liste) {
     const i = folgeIndex(g, m.k);
-    if (i < 0 || belegt.has(i)) f.push(m); else belegt.add(i);
+    if (i < 0) { f.push(m); continue; }
+    // Schutzklasse I mit Isolationsmessung: Schutzleiterstrom und Ersatzableitstrom gelten beide, auch zusammen
+    const s = g.loesung.folge[i];
+    const beide = g.sk === 1 && iso && Array.isArray(s) && s.includes('iabl') && s.includes('iea') && (m.k === 'iabl' || m.k === 'iea');
+    if (belegt.has(i) && !beide) f.push(m); else belegt.add(i);
   }
   return f;
 }
@@ -347,6 +367,43 @@ function pruefeMangel(g, d) {
   return f;
 }
 
+// Erklärtexte zu den Fehlern aus pruefe() und pruefeMangel().
+// genau = mit der richtigen Lösung, sonst nur ein grober Hinweis, wo man noch einmal hinschauen soll.
+function fehlerTexte(g, fehler, genau) {
+  const l = g.loesung, aus = new Set();
+  const name = (k) => MESS_NAME[k] || k;
+  const einheit = (k) => ' ' + (MESS_EINHEIT[k] || '');
+  const namen = (s) => s.split(' oder ').map(name).join(' oder ');
+  for (const f of fehler) {
+    const i = f.indexOf(': '), art = i < 0 ? f : f.slice(0, i), rest = i < 0 ? '' : f.slice(i + 2);
+    const s = l.soll[rest];
+    let t = f;
+    if (art === 'Prüfanlass') t = genau ? `Prüfanlass: Richtig ist ${g.anlass === 'neu' ? 'Neugerät' : 'Wiederholungsprüfung'}.`
+      : 'Prüfanlass: Ist es ein Neugerät oder nicht? Lies die Infos zum Gerät noch einmal.';
+    else if (art === 'Schutzklasse') t = genau ? `Schutzklasse: Richtig ist Schutzklasse ${['', 'I', 'II', 'III'][g.sk]}.`
+      : 'Schutzklasse: Schau dir Typenschild, Stecker und Anschluss noch einmal an.';
+    else if (art === 'Sichtprüfung') { const e = SICHT.find(([, tt]) => tt === rest);
+      t = genau && e ? `Sichtprüfung „${rest}“: Richtig ist die Bewertung ${g.sicht[e[0]] ? '„i.O.“' : '„n.i.O.“'}.` : `Sichtprüfung „${rest}“: Schau dir diesen Punkt am Gerät noch einmal genau an.`; }
+    else if (art === 'Messung fehlt') t = genau ? `Es fehlt die Messung ${namen(rest)}.` : 'Es fehlt eine Messung. Schau dir das Ablaufdiagramm für diese Schutzklasse noch einmal an.';
+    else if (art === 'Unnötige Messung') t = genau ? `Nötig sind laut Ablaufdiagramm: ${l.folge.map(x => [].concat(x).map(name).join(' oder ')).join(', ')}.`
+      : 'Eine eingetragene Messung ist laut Ablaufdiagramm nicht nötig. Schau dir die Messarten noch einmal an.';
+    else if (art === 'Reihenfolge der Messungen') t = genau ? `Richtige Reihenfolge: ${l.folge.map(x => [].concat(x).map(name).join(' oder ')).join(', dann ')}.`
+      : 'Schau dir die Reihenfolge der Messungen im Ablaufdiagramm noch einmal an.';
+    else if (art === 'Grenzwert' && s) t = genau ? `${name(rest)}: Der Grenzwert ist ${komma(s.gw)}${einheit(rest)}.` : `${name(rest)}: Schau dir den Grenzwert noch einmal an.`;
+    else if (art === 'Messwert' && s) t = genau ? `${name(rest)}: Der Messwert ist ${s.mw.map(komma).join(' oder ')}${einheit(rest)}${s.mw.length > 1 ? ' (je nach Stelle der Prüfspitze)' : ''}.`
+      : `${name(rest)}: Schau dir den Messwert noch einmal an. Passen Stecker, Prüfspitze und Drehschalter zur Messung?`;
+    else if (art === 'Bewertung' && s) t = genau ? `${name(rest)}: Richtig ist die Bewertung ${istIO(rest, s.mw[0], s.gw) ? '„i.O.“' : '„n.i.O.“'}.` : `${name(rest)}: Vergleiche Messwert und Grenzwert noch einmal.`;
+    else if (art === 'Messung passt nicht zum Gerät') t = `${name(rest)} wird bei diesem Gerät nicht gemessen. Schau dir die Messart noch einmal an.`;
+    else if (art === 'Prüfergebnis') t = genau ? `Prüfergebnis: Richtig ist „${g.defekt ? 'Mängel festgestellt' : 'keine Mängel festgestellt'}“.`
+      : 'Prüfergebnis: Passt dein Kreuz zu Messwerten und Sichtprüfung?';
+    else if (art === 'Mängel nicht beschrieben') t = genau ? `Beschreib den Mangel im Feld Mängel/Bemerkungen, zum Beispiel: ${g.grund}.` : 'Beschreib den Mangel im Feld Mängel/Bemerkungen.';
+    else if (art === 'Mangel nicht eingetragen') t = genau ? `Trag die Messung ${namen(rest)} mit Grenzwert, Messwert und n.i.O. im Protokoll ein.`
+      : 'Der Mangel steht noch nicht im Protokoll. Schau dir Messwerte und Bewertung noch einmal an.';
+    aus.add(t);
+  }
+  return [...aus];
+}
+
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { debugRandEinbauen, oeffne, html, musterDaten, pruefe, pruefeMangel, unnoetig, messungen, luecken, druckeSeite, MESS_NAME } });
+Object.assign(window.LF2.r2, { protokoll: { debugRandEinbauen, oeffne, html, musterDaten, pruefe, pruefeMangel, unnoetig, messungen, luecken, druckeSeite, MESS_NAME, fehlerTexte } });
 })();

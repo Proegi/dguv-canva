@@ -31,6 +31,18 @@ function aufbauen(ctx) {
   // ---------- Zustand ----------
   const zustaende = {};                    // Messzustand je Gerät (nur für diese Sitzung)
   let index = ctx.fortschritt.lesen('r2_index', 0);
+  // Zufällige Reihenfolge der Geräte: je Spielstand einmal gewürfelt und gespeichert.
+  // Hat jemand schon Geräte geprüft (alter Spielstand ohne Reihenfolge), bleibt die feste Reihenfolge.
+  {
+    const ids = R2.GERAETE.map(g => g.id);
+    let reihe = ctx.fortschritt.lesen('r2_reihenfolge', null);
+    if (!Array.isArray(reihe) || reihe.length !== ids.length || ids.some(i => !reihe.includes(i))) {
+      reihe = ids.slice();
+      if (index === 0) for (let i = reihe.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [reihe[i], reihe[j]] = [reihe[j], reihe[i]]; }
+      ctx.fortschritt.schreiben('r2_reihenfolge', reihe);
+    }
+    R2.GERAETE.sort((a, b) => reihe.indexOf(a.id) - reihe.indexOf(b.id));
+  }
   let phase = 'leer';                      // leer | anliefern | bereit | auswertung | fertig
   let aktuell = null;                      // { g, modell }
   let hatMessgeraet = false, hatKlemmbrett = false;
@@ -613,7 +625,7 @@ function aufbauen(ctx) {
   };
   const bilder = [
     ['1. Ausrüsten', ['Gleich hier hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Tab öffnest und schließt du in der Halle das Protokoll des Geräts auf dem Prüfplatz, auch während du misst.'], ikon.ausruesten],
-    ['2. Untersuchen', ['1. Geh zum Prüfplatz und drück E.', '2. Dreh das Gerät und schau es dir genau an.', '3. Mach die Sichtprüfung.', '4. Finde die Schutzklasse heraus.', '5. Trag Prüfanlass und Schutzklasse ins Protokoll ein.', '6. Kreuze jeden Punkt der Sichtprüfung als i.O. oder n.i.O. an.'], ikon.geraet],
+    ['2. Untersuchen', ['1. Geh zum Prüfplatz und drück E.', '2. Dreh das Gerät und schau es dir genau an.', '3. Mach die Sichtprüfung.', '4. Finde die Schutzklasse heraus.', '5. Trag Prüfanlass und Schutzklasse ins Protokoll ein.', '6. Kreuze jeden Punkt der Sichtprüfung als i.O. (in Ordnung) oder n.i.O. (nicht in Ordnung) an.'], ikon.geraet],
     ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm auf den Metaplanwänden hinter dem Förderband. Mit Q siehst du es jederzeit groß.', 'Je nach Schutzklasse misst du den Schutzleiterwiderstand, den Isolationswiderstand und einen Ableitstrom: Schutzleiterstrom, Berührungsstrom oder Ersatzableitstrom.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
     ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
     ['5. Plakette kleben', ['Ein Gerät, das besteht, fährt zur Klebestation hinter dem Pult. Geh hin und drück E.', 'Markiere mit dem Edding auf der Prüfplakette Monat und Jahr der nächsten Prüfung.', 'Wie lang die Prüffrist ist, steht in der DGUV Vorschrift 3, Tabelle 1 B.', 'Prüf nicht früher als nötig, sonst belastest du den Betrieb unnötig.'], ikon.plakette],
@@ -849,6 +861,38 @@ function aufbauen(ctx) {
     await tween(0.15, p => { knopf.position.y = 1.04 + 0.05 * p; });
   }
 
+  // ---------- Hinweise nach Fehlabgaben (gestaffelt) ----------
+  // Geräte 1 bis 3: bei jeder Fehlabgabe der genaue Grund mit Lösung (Einführung).
+  // Geräte 4 und 5: grober Hinweis, ab der 3. Fehlabgabe an diesem Gerät die Lösung.
+  // Ab Gerät 6: kein Hinweis, ab der 3. Fehlabgabe ein grober Hinweis, ab der 5. die Lösung.
+  // Verratene Lösungen ab Gerät 4 stehen im Zertifikat.
+  const fehlabgaben = (g) => { const s = statistik.geraete[g.id] || {}; return (s.gruen || 0) + (s.rot || 0) + (s.protokoll || 0); };
+  function hinweisStufe(g) {
+    const pos = R2.GERAETE.indexOf(g), n = fehlabgaben(g);
+    if (pos < 3) return 'einfuehrung';
+    if (pos < 5) return n >= 3 ? 'loesung' : 'grob';
+    return n >= 5 ? 'loesung' : n >= 3 ? 'grob' : 'keine';
+  }
+  // genau/grob: Listen mit Texten, art: Anlass fürs Zertifikat. Rückgabe: HTML fürs Fenster oder ''
+  function hinweisHtml(g, genau, grob, art) {
+    const stufe = hinweisStufe(g);
+    if (stufe === 'keine') return '';
+    if (stufe === 'loesung') {
+      (statistik.verraten ||= []).push({ id: g.id, nr: fehlabgaben(g), art, texte: genau });
+      zaehle(g.id, 'loesung');
+    }
+    const kopf = stufe === 'grob' ? 'Ein Hinweis von Hand 1' : stufe === 'loesung' ? 'Hand 1 verrät dir die Lösung' : 'Hand 1 erklärt dir, was nicht gestimmt hat';
+    const liste = (stufe === 'grob' ? grob : genau).map(t => `<li>${t}</li>`).join('');
+    return `<h2>${kopf}</h2><ul>${liste}</ul>`;
+  }
+  function entscheidungsHinweis(g, besteht) {
+    const genau = besteht ? [`Das Gerät war defekt: ${g.grund}.`] : ['Das Gerät war in Ordnung. Sichtprüfung und alle Messwerte liegen innerhalb der Grenzwerte.'];
+    const grob = besteht ? ['Das Gerät hatte einen Mangel. Schau dir Sichtprüfung und Messwerte noch einmal an.']
+      : ['Vergleiche deine Messwerte noch einmal mit den Grenzwerten. Liegt wirklich ein Mangel vor?'];
+    const h = hinweisHtml(g, genau, grob, 'Falsche Entscheidung');
+    if (h) ctx.zeigePanel(h);
+  }
+
   async function entscheide(besteht) {
     const g = geraet();
     phase = 'auswertung';
@@ -866,7 +910,7 @@ function aufbauen(ctx) {
         for (const k of new Set(fehler.map(f => f.split(':')[0]))) statistik.gruende[k] = (statistik.gruende[k] || 0) + 1;
         ctx.fortschritt.schreiben('r2_statistik', statistik);
         ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
-        await protokollSchelte();
+        await protokollSchelte(hinweisHtml(g, R2.protokoll.fehlerTexte(g, fehler, true), R2.protokoll.fehlerTexte(g, fehler, false), 'Falsches Protokoll'));
         phase = 'bereit';
         kabelWelt();
         return;
@@ -887,8 +931,10 @@ function aufbauen(ctx) {
       zaehle(g.id, besteht ? 'gruen' : 'rot');
       if (besteht) {
         await zeigeBinde('Das Gerät war defekt und ist beim Anheben explodiert.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal. Ein Ersatzgerät mit demselben Fehler kommt gleich.</span>', 7);
+        entscheidungsHinweis(g, besteht);
       } else {
-        await zeigeBinde('Das Gerät war in Ordnung. Für die Neuanschaffung werden dir 25.000 € vom Ausbildungsgehalt abgezogen.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal.</span>', 8);
+        await zeigeBinde('Das Gerät war in Ordnung. Für die Neuanschaffung bekommst du minus 1000 Aura.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal.</span>', 8);
+        entscheidungsHinweis(g, besteht);
       }
     }
     if (index >= R2.GERAETE.length && wiederholung === null) {
@@ -937,7 +983,7 @@ function aufbauen(ctx) {
     });
   }
 
-  async function protokollSchelte() {
+  async function protokollSchelte(hinweis = '') {
     const sp = ctx.spieler;
     const { kopf, gesicht } = ctx.figur;
     ctx.steuerung(false);
@@ -1018,6 +1064,7 @@ function aufbauen(ctx) {
       w.position.y = 0; w.rotation.y = 0; stehAnim(w);
     })();
     await zeigeBinde('Prüfprotokoll bitte neu ausfüllen.<br>Und zwar vollständig!', 6);
+    if (hinweis) ctx.zeigePanel(hinweis);
   }
 
   async function katapultAblauf() {
