@@ -162,6 +162,10 @@ function schraube(g, x, y, z, achse = 'z', name = 'Erdungsschraube') {
   // Schlitz und Erdungszeichen-Plakette
   const schlitz = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.006), mat(0x555555));
   schlitz.position.set(0, 0.016, 0); s.add(schlitz);
+  // Unsichtbare, größere Trefferfläche: die kleine Schraube lässt sich so leichter anklicken (Prüfspitze sitzt dann an der Schraube)
+  const treffer = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  treffer.userData.teil = 'pe'; treffer.userData.name = name; treffer.userData.teilname = name; treffer.userData.anker = true;
+  s.add(treffer);
   return s;
 }
 function erdungszeichen() {

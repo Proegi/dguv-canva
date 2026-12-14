@@ -363,11 +363,11 @@ function aufbauen(ctx) {
     } });
   // ---------- Hinweis auf das Glossar (früherer Platz des Terminals an der Anlieferung), leicht zur Raummitte gedreht ----------
   {
-    const GX = WEST + 2.4, GZ = -12.4;
+    const GX = WEST + 2.4, GZ = -13.85;   // neben dem Gemälde 5 und vor dem Förderband, verdeckt keine Gemälde
     ctx.box(0.7, 0.1, 0.7, 0x3a3f45, GX, 0, GZ, { kollision: false });
     ctx.box(0.16, 1.5, 0.16, 0x3a3f45, GX, 0.1, GZ);
     const tafel = new THREE.Group(); tafel.position.set(GX, 2.2, GZ); tafel.rotation.y = 0.5; G.add(tafel);
-    const rahmen = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 0.1), mat(0x3a3f45)); tafel.add(rahmen);
+    const rahmen = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.12, 0.1), mat(0x3a3f45)); tafel.add(rahmen);
     const c = document.createElement('canvas'); c.width = 840; c.height = 520;
     const x = c.getContext('2d');
     x.fillStyle = '#004993'; x.fillRect(0, 0, 840, 520);
@@ -378,7 +378,7 @@ function aufbauen(ctx) {
     x.fillStyle = '#fff'; x.beginPath(); x.roundRect(250, 350, 340, 120, 22); x.fill();
     x.fillStyle = '#004993'; x.font = 'bold 66px Segoe UI, Arial'; x.fillText('Taste G', 420, 412);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const flaeche = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.0 * 520 / 840), new THREE.MeshBasicMaterial({ map: tex })); flaeche.position.z = 0.06; tafel.add(flaeche);
+    const flaeche = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7 * 520 / 840), new THREE.MeshBasicMaterial({ map: tex })); flaeche.position.z = 0.06; tafel.add(flaeche);
   }
   async function wiederholen(i) {
     if (phase !== 'bereit' && phase !== 'fertig') { melde('Warte, bis das aktuelle Gerät auf dem Prüfplatz steht.'); return; }

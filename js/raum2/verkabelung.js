@@ -94,6 +94,7 @@ function verkabelung(container, modell, pg, dose) {
       const aus = innen.localToWorld(new THREE.Vector3(0.1, 0.23, 0));
       const ausN = new THREE.Vector3(0, 1, 0).transformDirection(innen.matrixWorld);
       const mitte = aus.clone().lerp(ende, 0.5); mitte.y = Math.min(aus.y, ende.y) - 0.05;
+      mitte.z -= 0.55;   // Netzkabel weiter hinten, damit es die Sicht auf die Rückseite des Prüflings nicht verdeckt
       teile.push(kabel(container, [aus, aus.clone().addScaledVector(ausN, 0.1), mitte, ende.clone().addScaledVector(n2, 0.15), ende], 0x222222, 0.012));
     }
     if (!info) return;

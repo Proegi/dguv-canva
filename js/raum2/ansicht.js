@@ -66,7 +66,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
       <div class="gv-tipp"></div>
       <div class="gv-status"></div>
       <div class="gv-gross" title="Tippen oder klicken zum Schließen"></div>
-    </div><button type="button" class="gv-hilfe" style="display:none">Hilfe neu starten</button></div>
+    </div><button type="button" class="gv-hilfe" style="display:none">Hilfe starten</button></div>
     <div class="gv-rechts"></div>`;
   const bild = el.querySelector('.gv-bild');
   const rechts = el.querySelector('.gv-rechts');
@@ -250,9 +250,15 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     const u = t.object.userData;
     if (u.teil === 'schalter') { status(R2.schalten(g, z)); z.anzeige = null; aktualisiere(); return; }
     if (!hatMessgeraet) { status(u.name + '. Ohne Messgerät kannst du hier keine Prüfspitze anlegen.'); return; }
-    const normale = t.face ? t.face.normal.clone().transformDirection(t.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-    z.sonde = t.object; z.sondePunkt = t.point.toArray(); z.sondeNormale = normale.toArray();
-    setzeSpitze(t.point, normale);
+    let punkt = t.point, normale = t.face ? t.face.normal.clone().transformDirection(t.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+    if (u.anker) {
+      // Trefferfläche um die Erdungsschraube: Prüfspitze sitzt an der Schraube selbst, von der Blickrichtung aus
+      const mitte = t.object.getWorldPosition(new THREE.Vector3());
+      normale = t.point.clone().sub(mitte).normalize();
+      punkt = mitte.clone().addScaledVector(normale, 0.02);
+    }
+    z.sonde = t.object; z.sondePunkt = punkt.toArray(); z.sondeNormale = normale.toArray();
+    setzeSpitze(punkt, normale);
     z.anzeige = null;
     status('Prüfspitze liegt an: ' + u.name);
     aktualisiere();
@@ -365,8 +371,6 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
 
     add({ manuell: true, ort: 'frei', t: 'Diese Hilfe führt dich Schritt für Schritt durch die Prüfung und das Protokoll. Mit Zurück und Weiter wechselst du die Schritte, mit Hilfe ausblenden schließt du sie. Unter dem Bild startest du sie jederzeit neu. Begriffe, die du nicht kennst, erklärt dir das Glossar (Taste G).' });
     add({ t: 'Zieh den Netzstecker des Prüflings im Bild auf die Prüfsteckdose am Prüfgerät, das rechts neben dem Gerät liegt. Das Gerät und sein Netzstecker blinken.', ok: () => z.stecker === 'pruefdose', blink: pruefling });
-    add({ t: () => sondeText(g.sk === 1 ? 'pe' : 'metall'), ok: () => sondeOk(g.sk === 1 ? 'pe' : 'metall'), blink: () => sondeBlink(g.sk === 1 ? 'pe' : 'metall') });
-    add({ t: 'Nimm die Prüfspitze wieder ab. Klick rechts auf „Prüfspitze abnehmen“. Der Knopf blinkt. Das machst du immer, wenn die nächste Messung ohne Prüfspitze auskommt.', ok: () => !z.sonde, blink: sondeWegBlink });
 
     if (mitProt) {
       add({ manuell: true, t: 'Lies jetzt den Text oben links im Bild. Die erste Zeile nennt den Prüfanlass. Die weiteren Zeilen nennen Hinweise zum Gerät, zum Beispiel zu Typenschild und Netzanschluss. Daraus erkennst du die Schutzklasse.', blink: () => [qs('.gv-info')] });
@@ -401,6 +405,15 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
         ok: () => z.modus === MODUS[k], blink: () => [qs(`.mg-pos[data-m="${MODUS[k]}"]`)] });
       add({ t: kopf + 'Drück START und lies den Wert im Display ab. Merk dir Wert und Einheit.' + (k === 'rpe' ? ' „> 19,99“ bedeutet: keine leitende Verbindung. Dann liegt die Prüfspitze an der falschen Stelle.' : ''),
         ok: () => !!z.anzeige && z.modus === MODUS[k], blink: () => [qs('.mg-start .start')] });
+      if (mitProt && k === 'riso') {
+        // Vor dem Eintrag von R-ISO: Diagramm noch einmal öffnen, auf die Abzweigung (1) hinweisen und R-ISO zeigen
+        if (g.sk !== 3) add({ manuell: true, ort: 'dia', hl: 'abzweig', t: () => lokal.offen
+          ? 'Vor dem Isolationswiderstand gibt es im Diagramm eine Abzweigung. Sie ist mit der Zahl 1 markiert und blinkt. Dieser Weg führt an der Isolationsmessung vorbei gleich zur Strommessung. Er gilt, wenn die Isolationsmessung technisch nicht möglich ist oder nicht alle Teile unter Netzspannung erfasst, zum Beispiel wegen eines Startrelais. Dein Gerät hat so etwas nicht. Deshalb haben wir diesen Weg nicht gewählt. Klick auf Weiter.'
+          : 'Drück Q und öffne das Ablaufdiagramm noch einmal. Wir schauen uns an, wie es nach dem letzten Messschritt weitergeht.' });
+        add({ ort: 'dia', hl: 'riso', t: () => lokal.offen
+          ? 'Der Weg geht stattdessen zum Isolationswiderstand. Er blinkt im Diagramm. Das ist die Messung, die du gerade gemacht hast. Schließe das Diagramm mit Q und trag sie dann ins Protokoll ein.'
+          : 'Drück Q, öffne das Diagramm und schau, welche Messung blinkt. Schließe es danach wieder mit Q.', ok: () => !!lokal.gesehen });
+      }
       if (mitProt) {
         const z_ = 'z' + n, row = () => prot();
         add({ ort: 'prot', t: `Protokoll, Zeile ${n}: Wähle bei Messung „${name}“ aus.${alt ? ` Du darfst auch „${alt}“ wählen, das Ablaufdiagramm lässt dir die Wahl.` : ''} Die Messungen trägst du in der Reihenfolge des Ablaufdiagramms ein.`,
@@ -455,7 +468,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     let idx = 0, lokal = {};
     const leiste = document.createElement('div');
     leiste.className = 'gv-leiste'; leiste.style.display = 'none';
-    leiste.innerHTML = '<div class="gv-l-kopf"></div><div class="gv-l-text"></div><div class="gv-l-knoepfe"><button type="button" class="zur">Zurück</button><button type="button" class="vor">Weiter</button><button type="button" class="aus">Hilfe ausblenden</button></div>';
+    leiste.innerHTML = '<div class="gv-l-text"></div><div class="gv-l-knoepfe"><button type="button" class="zur">Zurück</button><button type="button" class="vor">Weiter</button><button type="button" class="aus">Hilfe ausblenden</button></div>';
     document.body.appendChild(leiste);
     let sichtbar = false;
     function zeige(an) {
@@ -478,7 +491,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     leiste.querySelector('.zur').onclick = () => gehe(idx - 1);
     leiste.querySelector('.vor').onclick = vorwaerts;
     leiste.querySelector('.aus').onclick = ende;
-    hilfeKnopf.onclick = starte;
+    hilfeKnopf.onclick = () => { hilfeKnopf.classList.remove('gv-blink'); ctx.fortschritt.schreiben('r2_guide_fertig', true); starte(); };
 
     function tick() {
       if (!sichtbar) return;
@@ -488,12 +501,24 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
         if (art === 'diagramm') {
           lokal.offen = true;
           const d = document.querySelector('#ebeneInhalt > [data-art="diagramm"]'), img = d && d.querySelector('img');
-          if (img && !d.querySelector('.gv-hl')) {
-            const wrap = document.createElement('div'); wrap.style.position = 'relative'; img.replaceWith(wrap); wrap.appendChild(img);
-            const R = { 1: [90, 1000, 300, 1900], 2: [1010, 1960, 300, 1700], 3: [1960, 2400, 300, 1100] }[g.sk];
-            const h = document.createElement('div'); h.className = 'gv-hl';
-            h.style.cssText = `left:${R[0] / 24}%;width:${(R[1] - R[0]) / 24}%;top:${R[2] / 20.5}%;height:${(R[3] - R[2]) / 20.5}%`;
-            wrap.appendChild(h);
+          if (img) {
+            let wrap = img.parentElement;
+            if (!wrap.classList.contains('gv-wrap')) { wrap = document.createElement('div'); wrap.className = 'gv-wrap'; wrap.style.position = 'relative'; img.replaceWith(wrap); wrap.appendChild(img); }
+            const art = s.hl || 'sk';
+            if (wrap.dataset.hl !== art) {
+              wrap.dataset.hl = art; wrap.querySelectorAll('.gv-hl').forEach(x => x.remove());
+              // Bereiche im Ablaufdiagramm (Bildpunkte des 2400 x 2050 großen Diagramms): Schutzklasse, Abzweigung (1), Isolationswiderstand
+              const SATZ = {
+                sk: { 1: [[90, 1000, 300, 1900]], 2: [[1010, 1960, 300, 1700]], 3: [[1960, 2400, 300, 1100]] },
+                abzweig: { 1: [[330, 470, 740, 860]], 2: [[1290, 1430, 740, 860]], 3: [] },
+                riso: { 1: [[230, 810, 870, 1030]], 2: [[1230, 1730, 870, 1030]], 3: [[1930, 2370, 870, 1030]] },
+              };
+              for (const R of SATZ[art][g.sk] || []) {
+                const h = document.createElement('div'); h.className = 'gv-hl';
+                h.style.cssText = `left:${R[0] / 24}%;width:${(R[1] - R[0]) / 24}%;top:${R[2] / 20.5}%;height:${(R[3] - R[2]) / 20.5}%`;
+                wrap.appendChild(h);
+              }
+            }
           }
         } else if (lokal.offen) lokal.gesehen = true;
       }
@@ -508,7 +533,6 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
         if (art) { text = 'Schließe zuerst das offene Fenster. ' + text; ziele = [zu]; }
         else { text = 'Öffne das Protokoll mit Tab. ' + text; ziele = [rechts.firstElementChild]; }
       }
-      leiste.querySelector('.gv-l-kopf').textContent = `Schritt ${idx + 1} von ${S.length}`;
       leiste.querySelector('.gv-l-text').textContent = text + (!s.manuell && fertig ? ' Das hast du schon erledigt.' : '');
       leiste.querySelector('.zur').disabled = idx === 0;
       leiste.querySelector('.vor').textContent = idx === S.length - 1 ? 'Fertig' : 'Weiter';
@@ -522,7 +546,8 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
       document.body.classList.remove('gv-hilfe-an'); document.body.style.removeProperty('--hilfehoehe'); hilfePuls = null;
     };
     hilfeKnopf.style.display = '';
-    if (!ctx.fortschritt.lesen('r2_guide_fertig', false)) starte();
+    // Beim ersten Öffnen blinkt der Knopf, damit die SuS die Hilfe bemerken. Gestartet wird sie nur per Klick.
+    if (!ctx.fortschritt.lesen('r2_guide_fertig', false)) hilfeKnopf.classList.add('gv-blink');
   }
 
   // ---------- Schleife ----------
