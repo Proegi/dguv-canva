@@ -36,9 +36,16 @@ function aufbauen(ctx) {
   {
     const ids = R2.GERAETE.map(g => g.id);
     let reihe = ctx.fortschritt.lesen('r2_reihenfolge', null);
-    if (!Array.isArray(reihe) || reihe.length !== ids.length || ids.some(i => !reihe.includes(i))) {
+    // Der Moving Head kommt bei allen als erstes Gerät (Tutorial), der Rest in zufälliger Reihenfolge
+    const ERSTES = 'mh';
+    const ungueltig = !Array.isArray(reihe) || reihe.length !== ids.length || ids.some(i => !reihe.includes(i));
+    if (ungueltig || (index === 0 && reihe[0] !== ERSTES)) {
       reihe = ids.slice();
-      if (index === 0) for (let i = reihe.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [reihe[i], reihe[j]] = [reihe[j], reihe[i]]; }
+      if (index === 0) {
+        const rest = reihe.filter(i => i !== ERSTES);
+        for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+        reihe = [ERSTES, ...rest];
+      }
       ctx.fortschritt.schreiben('r2_reihenfolge', reihe);
     }
     R2.GERAETE.sort((a, b) => reihe.indexOf(a.id) - reihe.indexOf(b.id));
@@ -337,8 +344,8 @@ function aufbauen(ctx) {
       } });
   }
 
-  // ---------- Terminal für Wiederholungsprüfungen an der Anlieferung ----------
-  const TERMINAL = { x: WEST + 2.4, z: -12.4 };
+  // ---------- Terminal für Wiederholungsprüfungen: Nordwand, rechts neben dem Katapult ----------
+  const TERMINAL = { x: -3.7, z: NORD + 0.75 };
   ctx.box(0.9, 1.05, 0.6, 0x3a3f45, TERMINAL.x, 0, TERMINAL.z);
   const bildschirm = quader(0.8, 0.5, 0.06, 0x10243d, TERMINAL.x, 1.3, TERMINAL.z - 0.2, { emissive: 0x0b2a55 }); bildschirm.rotation.x = -0.35;
   const sTerm = ctx.schild('Wiederholungsprüfung', '#004993', 1.6, 0.25); sTerm.position.set(TERMINAL.x, 1.85, TERMINAL.z - 0.25);
@@ -354,6 +361,25 @@ function aufbauen(ctx) {
       el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ctx.schliessePanel(); wiederholen(+b.dataset.i); });
       ctx.zeigePanel(el);
     } });
+  // ---------- Hinweis auf das Glossar (früherer Platz des Terminals an der Anlieferung), leicht zur Raummitte gedreht ----------
+  {
+    const GX = WEST + 2.4, GZ = -12.4;
+    ctx.box(0.7, 0.1, 0.7, 0x3a3f45, GX, 0, GZ, { kollision: false });
+    ctx.box(0.16, 1.5, 0.16, 0x3a3f45, GX, 0.1, GZ);
+    const tafel = new THREE.Group(); tafel.position.set(GX, 2.2, GZ); tafel.rotation.y = 0.5; G.add(tafel);
+    const rahmen = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 0.1), mat(0x3a3f45)); tafel.add(rahmen);
+    const c = document.createElement('canvas'); c.width = 840; c.height = 520;
+    const x = c.getContext('2d');
+    x.fillStyle = '#004993'; x.fillRect(0, 0, 840, 520);
+    x.fillStyle = '#f39100'; x.fillRect(0, 0, 840, 22);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold 130px Segoe UI, Arial'; x.fillText('Glossar', 420, 170);
+    x.font = '50px Segoe UI, Arial'; x.fillText('Fachbegriffe nachschlagen', 420, 290);
+    x.fillStyle = '#fff'; x.beginPath(); x.roundRect(250, 350, 340, 120, 22); x.fill();
+    x.fillStyle = '#004993'; x.font = 'bold 66px Segoe UI, Arial'; x.fillText('Taste G', 420, 412);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const flaeche = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.0 * 520 / 840), new THREE.MeshBasicMaterial({ map: tex })); flaeche.position.z = 0.06; tafel.add(flaeche);
+  }
   async function wiederholen(i) {
     if (phase !== 'bereit' && phase !== 'fertig') { melde('Warte, bis das aktuelle Gerät auf dem Prüfplatz steht.'); return; }
     if (aktuell) {
@@ -681,6 +707,10 @@ function aufbauen(ctx) {
     const i = document.createElement('img'); i.src = fluss.toDataURL(); i.style.cssText = 'width:100%;display:block;margin-bottom:10px;border:1px solid #ddd'; el.appendChild(i);
     el.insertAdjacentHTML('beforeend', R2.diagramm.erklaerungHtml());
     ctx.zeigeEbene(el);
+  }, { immer: true });
+  // G: Glossar (auch über anderen Fenstern)
+  ctx.taste('KeyG', () => {
+    if (R2.glossar.istOffen(ctx)) ctx.schliesseEbene(); else R2.glossar.oeffne(ctx);
   }, { immer: true });
   function oeffneProtokoll() {
     if (ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id !== 'raum2') return;

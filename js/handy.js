@@ -17,7 +17,7 @@
   #handyE{right:116px;bottom:44px;width:70px;height:70px;background:rgba(243,145,0,.6)}
   #handy .oben{position:fixed;top:8px;z-index:25;border-radius:8px;background:rgba(0,73,147,.85);color:#fff;border:0;
     font:600 13px "Segoe UI",Arial,sans-serif;padding:8px 12px;touch-action:manipulation}
-  #handyTab{left:8px} #handyQ{left:104px}
+  #handyTab{left:8px} #handyQ{left:104px} #handyG{left:200px}
   canvas{touch-action:none}`;
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   document.body.insertAdjacentHTML('beforeend', `<div id="handy">
@@ -26,6 +26,7 @@
     <div class="hb" id="handySprung">Springen</div>
     <button type="button" class="oben" id="handyTab">Protokoll</button>
     <button type="button" class="oben" id="handyQ">Diagramm</button>
+    <button type="button" class="oben" id="handyG">Glossar</button>
   </div>`);
 
   const zeigen = () => document.body.classList.add('handy');
@@ -79,8 +80,8 @@
   }
   knopf('handySprung', 'Space');
   knopf('handyE', 'KeyE');
-  // Protokoll und Diagramm wirken auch bei offenem Fenster, deshalb liegen sie über den Fenstern
-  for (const [id, code] of [['handyTab', 'Tab'], ['handyQ', 'KeyQ']]) {
+  // Protokoll, Diagramm und Glossar wirken auch bei offenem Fenster, deshalb liegen sie über den Fenstern
+  for (const [id, code] of [['handyTab', 'Tab'], ['handyQ', 'KeyQ'], ['handyG', 'KeyG']]) {
     const el = document.getElementById(id);
     abschirmen(el);
     el.addEventListener('click', () => { runter(code); hoch(code); });

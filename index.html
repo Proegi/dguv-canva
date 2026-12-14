@@ -34,7 +34,7 @@
 <div id="laden">Lädt ...</div>
 <div id="hud">Ort: <span id="ort">Startraum</span><br>Erledigt: <b id="stand">0 / 3</b></div>
 <div id="hinweis"></div>
-<div id="steuerung">W A S D: laufen · Shift: rennen · E: benutzen · Tab: Protokoll · Q: Ablaufdiagramm</div>
+<div id="steuerung">W A S D: laufen · Shift: rennen · E: benutzen · Tab: Protokoll · Q: Ablaufdiagramm · G: Glossar</div>
 <div id="panel"><div class="karte"><button class="zu" id="panelZu">Schließen</button><div id="panelInhalt"></div></div></div>
 <div id="ebene"><div class="karte"><button class="zu" id="ebeneZu">Schließen</button><div id="ebeneInhalt"></div></div></div>
 
@@ -50,7 +50,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.THREE = { ...T };
 window.LF2 = { raeume: {}, addons: { RoundedBoxGeometry, RoomEnvironment } };
 const DATEIEN = ['js/texturen.js', 'js/optik.js', 'js/welt.js',
-  'js/raum2/geraete.js', 'js/raum2/messung.js', 'js/raum2/protokoll.js', 'js/raum2/verkabelung.js', 'js/raum2/ansicht.js', 'js/raum2/diagramm.js', 'js/raum2/zertifikat.js', 'js/raum2/klebestation.js',
+  'js/raum2/geraete.js', 'js/raum2/messung.js', 'js/raum2/protokoll.js', 'js/raum2/verkabelung.js', 'js/raum2/ansicht.js', 'js/raum2/diagramm.js', 'js/raum2/zertifikat.js', 'js/raum2/klebestation.js', 'js/raum2/glossar.js',
   'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js', 'js/handy.js', 'js/einstellungen.js'];
 for (const src of DATEIEN) {
   await new Promise((ok, fehler) => {

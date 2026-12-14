@@ -27,10 +27,18 @@ const CSS = `
 .gv-ohne{background:#fff4d6;border:1px solid #f39100;border-radius:6px;padding:10px;font-size:13px}
 @keyframes gvBlink{0%,100%{box-shadow:0 0 0 0 rgba(243,145,0,0)}50%{box-shadow:0 0 0 6px rgba(243,145,0,.95)}}
 .gv-blink{animation:gvBlink 1s infinite;outline:2px solid #f39100;outline-offset:1px}
-.gv-guide{position:absolute;left:10px;right:10px;bottom:46px;background:#fff4d6;border:2px solid #f39100;border-radius:6px;padding:8px 10px;font-size:14px;z-index:2;display:flex;gap:10px;align-items:center;cursor:default}
-.gv-guide span{flex:1}
-#panel .gv-guide button{background:#f39100;color:#000;border:0;border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
-#panel .gv-guide button.aus{background:#888;color:#fff}
+.gv-links{display:flex;flex-direction:column;gap:8px;min-width:0}
+#panel .gv-hilfe{align-self:flex-start;background:#fff;color:#004993;border:2px solid #004993;border-radius:6px;padding:7px 14px;font-size:14px;cursor:pointer}
+.gv-leiste{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(980px,calc(100vw - 24px));z-index:40;box-sizing:border-box;background:#fff4d6;border:3px solid #f39100;border-radius:10px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.4);font:15px/1.4 "Segoe UI",Arial,sans-serif;color:#202020}
+.gv-l-kopf{font-size:12px;color:#7a4a00;margin-bottom:2px}
+.gv-l-knoepfe{display:flex;gap:8px;margin-top:8px}
+.gv-leiste button{background:#f39100;color:#000;border:0;border-radius:5px;padding:6px 12px;font-size:13px;cursor:pointer}
+.gv-leiste button.aus{background:#888;color:#fff;margin-left:auto}
+.gv-leiste button:disabled{opacity:.4;cursor:default}
+body.gv-hilfe-an #panel,body.gv-hilfe-an #ebene{padding-bottom:var(--hilfehoehe,150px);box-sizing:border-box}
+body.gv-hilfe-an #panel .karte,body.gv-hilfe-an #ebene .karte{max-height:calc(100vh - var(--hilfehoehe,150px) - 30px)}
+.gv-hl{position:absolute;border:6px solid #f39100;border-radius:14px;pointer-events:none;animation:gvHl 1s infinite;box-sizing:border-box}
+@keyframes gvHl{0%,100%{opacity:1}50%{opacity:.15}}
 @media (max-width:900px){.gv{grid-template-columns:1fr}}
 `;
 
@@ -53,12 +61,12 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   const el = document.createElement('div');
   el.className = 'gv';
   el.innerHTML = `
-    <div class="gv-bild">
+    <div class="gv-links"><div class="gv-bild">
       <div class="gv-info"><b>${g.name}</b><ul>${g.info.map(i => `<li>${i}</li>`).join('')}</ul></div>
       <div class="gv-tipp"></div>
       <div class="gv-status"></div>
       <div class="gv-gross" title="Tippen oder klicken zum Schließen"></div>
-    </div>
+    </div><button type="button" class="gv-hilfe" style="display:none">Hilfe neu starten</button></div>
     <div class="gv-rechts"></div>`;
   const bild = el.querySelector('.gv-bild');
   const rechts = el.querySelector('.gv-rechts');
@@ -274,7 +282,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     }
     gross.onclick = () => { gross.style.display = 'none'; };
   }
-  let bedien = null, guide = null;
+  let bedien = null, guide = null, hilfePuls = null, hilfeStop = () => {};
   if (hatMessgeraet) {
     const mgBox = document.createElement('div'); rechts.appendChild(mgBox);
     bedien = R2.baueBedienfeld(mgBox, g, z, { beiAenderung: zeigeStatus });
@@ -286,7 +294,8 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   anschluss.innerHTML = `<h4>Netzstecker des Prüflings</h4><div class="steckText"></div>
     <h4 style="margin-top:10px">Prüfspitze</h4>
     <div class="sondeText"></div>
-    <button type="button" class="sondeWeg">Prüfspitze abnehmen</button>`;
+    <button type="button" class="sondeWeg">Prüfspitze abnehmen</button>
+    <button type="button" class="steckerWeg">Netzstecker ausstecken</button>`;
   rechts.appendChild(anschluss);
   function stecke(ziel) {
     if (ziel === 'netz' && g.sk === 3) { status('Der Hohlstecker passt nicht in die Netzsteckdose. Das Gerät wird über ein externes Netzteil versorgt.'); aktualisiere(); return; }
@@ -296,6 +305,10 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     aktualisiere();
   }
 
+  anschluss.querySelector('.steckerWeg').onclick = () => {
+    if (z.stecker === 'aus') { status('Der Netzstecker ist schon ausgesteckt.'); return; }
+    stecke('aus');
+  };
   anschluss.querySelector('.sondeWeg').onclick = () => { z.sonde = null; z.sondePunkt = null; spitze.visible = false; z.anzeige = null; status('Prüfspitze abgenommen.'); aktualisiere(); };
 
   function aktualisiere() {
@@ -310,31 +323,206 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     zeigeStatus();
   }
 
-  // ---------- Blinkende Einführung bei der allerersten Messung ----------
-  if (hatMessgeraet && !ctx.fortschritt.lesen('r2_guide_fertig', false)) {
-    const q = (s) => el.querySelector(s);
-    const SCHRITTE = [
-      { text: 'Zieh den Netzstecker des Prüflings im Bild auf die Prüfsteckdose am Prüfgerät.', fertig: () => z.stecker !== 'aus', blink: () => [anschluss, q('.mg-dose .dose')] },
-      { text: 'Braucht deine Messung eine Prüfspitze, klick im Bild auf die Stelle am Gerät, an die sie soll.', fertig: () => !!z.sonde, weiter: 'Ohne Prüfspitze weiter', blink: () => [anschluss, q('.mg-dose .buchse')] },
-      { text: 'Stell den Drehschalter am Prüfgerät auf die Messung, die du machen willst. Welche das ist, zeigt dir das Ablaufdiagramm.', fertig: () => z.modus !== 'aus', blink: () => [q('.mg-dreh')] },
-      { text: 'Drück START und lies den Wert am Display ab.', fertig: () => !!z.anzeige, blink: () => [q('.mg-start .start')] },
-      { text: 'Trag Grenzwert, Messwert und Bewertung ins Protokoll ein. Das Protokoll öffnest du mit Tab.', weiter: 'Verstanden', blink: () => [protokoll ? rechts.firstElementChild : null] },
-    ];
-    const leiste = document.createElement('div'); leiste.className = 'gv-guide';
-    leiste.innerHTML = '<span></span><button type="button" class="weiter"></button><button type="button" class="aus">Hilfe ausblenden</button>';
-    bild.appendChild(leiste);
-    let s = 0, blinkend = [];
-    const ende = () => { blinkend.forEach(b => b.classList.remove('gv-blink')); leiste.remove(); guide = null; ctx.fortschritt.schreiben('r2_guide_fertig', true); };
-    guide = { aktualisiere() {
-      while (s < SCHRITTE.length - 1 && SCHRITTE[s].fertig()) s++;
-      const st = SCHRITTE[s];
-      blinkend.forEach(b => b.classList.remove('gv-blink'));
-      blinkend = st.blink().filter(Boolean); blinkend.forEach(b => b.classList.add('gv-blink'));
-      leiste.querySelector('span').textContent = `Schritt ${s + 1} von ${SCHRITTE.length}: ${st.text}`;
-      const w = leiste.querySelector('.weiter'); w.style.display = st.weiter ? '' : 'none'; w.textContent = st.weiter || '';
-    } };
-    leiste.querySelector('.weiter').onclick = () => { if (s === SCHRITTE.length - 1) ende(); else { s++; guide.aktualisiere(); } };
+  // ---------- Hilfe: Schritt für Schritt durch Prüfung und Protokoll ----------
+  // Läuft beim ersten Mal von selbst. Mit Zurück und Weiter lässt sie sich steuern, mit "Hilfe ausblenden" schließen,
+  // der weiße Knopf unter dem Bild startet sie neu. Blinkende Ziele: DOM-Elemente (Klasse gv-blink) oder 3D-Objekte { o, st, m }.
+  const hilfeKnopf = el.querySelector('.gv-hilfe');
+  if (hatMessgeraet) {
+    const MESSNAME = R2.protokoll.MESS_NAME;
+    const qs = (s) => el.querySelector(s);
+    const prot = () => ctx.fortschritt.lesen('r2_prot_' + g.id, {});
+    const leer = (v) => !String(v || '').trim();
+    const ebeneArt = () => { const k = ctx.ebeneOffen() ? document.querySelector('#ebeneInhalt > *') : null; return k ? (k.dataset.art || 'anderes') : null; };
+    const pk = () => document.querySelector('#ebeneInhalt > [data-art="protokoll"]');
+    const feld = (name, was = 'td') => { const p = pk(); return p ? [...p.querySelectorAll(`[name="${name}"]`)].map(x => x.closest(was)).filter(Boolean) : []; };
+    const teile = (f) => { const r = []; modell.gruppe.traverse(o => { if (o.isMesh && o.userData.teil && f(o.userData, o)) r.push(o); }); return r; };
+    const pruefling = () => [{ o: modell.gruppe, st: 0.3 }, ...(info ? [{ o: info.gruppe, st: 1 }] : [])];
+
+    // ---- Prüfspitze ----
+    const sondenZiel = (art) => {
+      if (art === 'pe') { const s = teile(u => u.name === 'Erdungsschraube'); return s.length ? s : teile(u => u.teil === 'pe'); }
+      return teile(u => u.teil === 'metall');
+    };
+    const sondeOk = (art) => !!z.sonde && z.sonde.userData.teil === (art === 'pe' ? 'pe' : 'metall');
+    const sondeBlink = (art) => sondenZiel(art).map((o, i) => ({ o, st: 1, m: i === 0 }));
+    const sondeText = (art) => {
+      const ziele = sondenZiel(art), namen = [...new Set(ziele.map(o => o.userData.name))];
+      if (art === 'pe' && namen[0] === 'Erdungsschraube') return 'Leg die Prüfspitze an die Erdungsschraube. Sie blinkt und befindet sich auf der Rückseite des Geräts. Dreh das Gerät im Bild, bis du sie siehst, und klick darauf.';
+      if (art === 'pe') return 'Leg die Prüfspitze an blankes Metall, das mit dem Schutzleiter verbunden ist: ' + namen.join(' oder ') + '. Es blinkt. Dreh das Gerät im Bild und klick darauf.';
+      return 'Leg die Prüfspitze an berührbares Metall: ' + namen.join(' oder ') + '. Es blinkt. Dreh das Gerät im Bild und klick darauf.';
+    };
+    const schalterBlink = () => teile((u, o) => u.teil === 'schalter' && o.material && o.material.emissive).map(o => ({ o, st: 1, m: true }));
+
+    // ---- Schrittliste ----
+    const S = [];
+    const add = (s) => S.push({ ort: '3d', blink: () => [], ...s });
+    const MODUS = { rpe: 'rpe', riso: 'riso', iea: 'iea', iabl: 'iabl', ibs: 'iabl' };
+    const LABEL = { rpe: 'R-PE', riso: 'R-ISO', iea: 'I-EA', iabl: 'I-ABL', ibs: 'I-ABL' };
+    const STECKER = { rpe: 'pruefdose', riso: 'pruefdose', iea: 'pruefdose', iabl: 'netz', ibs: 'netz' };
+    const SONDE = { rpe: 'pe', riso: g.sk === 1 ? null : 'metall', iea: g.sk === 1 ? null : 'metall', iabl: null, ibs: 'metall' };
+    const sondeWegBlink = () => [anschluss.querySelector('.sondeWeg')];
+    const mitProt = !!protokoll;
+
+    add({ manuell: true, ort: 'frei', t: 'Diese Hilfe führt dich Schritt für Schritt durch die Prüfung und das Protokoll. Mit Zurück und Weiter wechselst du die Schritte, mit Hilfe ausblenden schließt du sie. Unter dem Bild startest du sie jederzeit neu. Begriffe, die du nicht kennst, erklärt dir das Glossar (Taste G).' });
+    add({ t: 'Zieh den Netzstecker des Prüflings im Bild auf die Prüfsteckdose am Prüfgerät, das rechts neben dem Gerät liegt. Das Gerät und sein Netzstecker blinken.', ok: () => z.stecker === 'pruefdose', blink: pruefling });
+    add({ t: () => sondeText(g.sk === 1 ? 'pe' : 'metall'), ok: () => sondeOk(g.sk === 1 ? 'pe' : 'metall'), blink: () => sondeBlink(g.sk === 1 ? 'pe' : 'metall') });
+    add({ t: 'Nimm die Prüfspitze wieder ab. Klick rechts auf „Prüfspitze abnehmen“. Der Knopf blinkt. Das machst du immer, wenn die nächste Messung ohne Prüfspitze auskommt.', ok: () => !z.sonde, blink: sondeWegBlink });
+
+    if (mitProt) {
+      add({ manuell: true, t: 'Lies jetzt den Text oben links im Bild. Die erste Zeile nennt den Prüfanlass. Die weiteren Zeilen nennen Hinweise zum Gerät, zum Beispiel zu Typenschild und Netzanschluss. Daraus erkennst du die Schutzklasse.', blink: () => [qs('.gv-info')] });
+      add({ ort: 'prot', t: 'Prüfanlass: Kreuze Neugerät oder Wiederholungsprüfung an. Die Antwort steht in der ersten Zeile des Texts oben links.', ok: () => !leer(prot().pruefart), blink: () => feld('pruefart') });
+      add({ ort: 'prot', t: 'Schutzklasse: Kreuze I, II oder III an. Hinweise stehen im Text oben links und auf dem Typenschild am Gerät. Gibt es einen Schutzleiter (Schutzkontakt oder Erdungsschraube), ist es Schutzklasse I. Zwei ineinander liegende Quadrate bedeuten II. Eine Raute mit III bedeutet III.', ok: () => !leer(prot().sk), blink: () => feld('sk') });
+      const SICHT = [
+        ['typenschild', 'Typenschild, Warnhinweise und Kennzeichnungen: Ist das Typenschild vorhanden und lesbar? Dreh das Gerät im Bild und such es. Dafür schließt du das Protokoll mit Tab.'],
+        ['gehaeuse', 'Gehäuse und Schutzabdeckungen: Sind sie unbeschädigt und vollständig?'],
+        ['leitung', 'Anschlussleitung und Stecker: Sind Mantel und Stecker unbeschädigt?'],
+        ['zugentlastung', 'Biegeschutz und Zugentlastung der Anschlussleitung: Sitzen sie fest? Liegen Adern frei?'],
+      ];
+      for (const [k, t] of SICHT) add({ ort: 'prot', t: 'Sichtprüfung. ' + t + ' Kreuze i.O. oder n.i.O. an.', ok: () => !leer(prot()['s_' + k]), blink: () => feld('s_' + k, 'tr') });
+    }
+
+    add({ ort: 'dia', t: () => lokal.offen
+      ? 'Der blinkende Bereich ist der Ablauf für dein Gerät. Merk dir, welche Messungen in welcher Reihenfolge nötig sind. Schließe das Diagramm danach mit Q.'
+      : 'Drück Q. Das Ablaufdiagramm zeigt, welche Messungen für dein Gerät nötig sind. Findest du bei der Sichtprüfung einen Mangel, misst du nicht mehr.', ok: () => !!lokal.gesehen });
+
+    g.loesung.folge.forEach((item, i) => {
+      const arr = [].concat(item), k = arr[0], n = i + 1, name = MESSNAME[k], alt = arr[1] ? MESSNAME[arr[1]] : null;
+      const kopf = `Messung ${n}, ${name}: `;
+      add({ t: kopf + (STECKER[k] === 'pruefdose'
+        ? 'Zieh den Netzstecker auf die Prüfsteckdose am Prüfgerät.' + (g.sk === 3 ? ' Der Hohlstecker wird dabei über den Prüfadapter angeschlossen.' : '')
+        : 'Zieh den Netzstecker auf die Netzsteckdose hinter dem Prüfling. Das Gerät läuft bei dieser Messung mit Netzspannung.'),
+        ok: () => z.stecker === STECKER[k], blink: pruefling });
+      if (g.schalter === 'kipp' && k !== 'rpe') add({ t: kopf + 'Schalte das Gerät ein. Klick im Bild auf den blinkenden Netzschalter.', ok: () => z.schalterEin, blink: schalterBlink });
+      if (g.schalter === 'taster' && STECKER[k] === 'netz') add({ t: kopf + 'Schalte das Gerät ein. Klick im Bild auf den blinkenden Taster.', ok: () => z.relaisZu, blink: schalterBlink });
+      const need = SONDE[k];
+      if (need) add({ t: kopf + sondeText(need), ok: () => sondeOk(need), blink: () => sondeBlink(need) });
+      else add({ t: kopf + 'Diese Messung braucht keine Prüfspitze. Nimm sie ab, falls sie noch am Gerät liegt. Klick rechts auf „Prüfspitze abnehmen“.', ok: () => !z.sonde, blink: sondeWegBlink });
+      add({ t: kopf + `Stell den Drehschalter am Prüfgerät auf ${LABEL[k]}.` + (k === 'iabl' ? ' Ohne Prüfspitze misst du den Schutzleiterstrom.' : k === 'ibs' ? ' Mit Prüfspitze misst du den Berührungsstrom.' : ''),
+        ok: () => z.modus === MODUS[k], blink: () => [qs(`.mg-pos[data-m="${MODUS[k]}"]`)] });
+      add({ t: kopf + 'Drück START und lies den Wert im Display ab. Merk dir Wert und Einheit.' + (k === 'rpe' ? ' „> 19,99“ bedeutet: keine leitende Verbindung. Dann liegt die Prüfspitze an der falschen Stelle.' : ''),
+        ok: () => !!z.anzeige && z.modus === MODUS[k], blink: () => [qs('.mg-start .start')] });
+      if (mitProt) {
+        const z_ = 'z' + n, row = () => prot();
+        add({ ort: 'prot', t: `Protokoll, Zeile ${n}: Wähle bei Messung „${name}“ aus.${alt ? ` Du darfst auch „${alt}“ wählen, das Ablaufdiagramm lässt dir die Wahl.` : ''} Die Messungen trägst du in der Reihenfolge des Ablaufdiagramms ein.`,
+          ok: () => arr.includes(row()[z_ + '_art']), blink: () => feld(z_ + '_art') });
+        add({ ort: 'prot', t: `Zeile ${n}: Trag den Grenzwert ein. Er steht im Ablaufdiagramm (Taste Q), und zwar in der Spalte deiner Schutzklasse.` + (k === 'rpe' ? ' Beachte die Fußnote mit dem Stern: Die Länge der Anschlussleitung steht oben im Protokoll bei den Gerätedaten.' : '') + (k === 'iea' ? ' Beachte die Nennleistung aus den Gerätedaten.' : ''),
+          ok: () => !leer(row()[z_ + '_gw']), blink: () => feld(z_ + '_gw') });
+        add({ ort: 'prot', t: `Zeile ${n}: Trag den Messwert ein, den das Prüfgerät angezeigt hat. Die Einheit steht schon dabei.`, ok: () => !leer(row()[z_ + '_mw']), blink: () => feld(z_ + '_mw') });
+        add({ ort: 'prot', t: `Zeile ${n}: Vergleiche Messwert und Grenzwert. ${k === 'riso' ? 'Beim Isolationswiderstand muss der Messwert größer sein als der Grenzwert.' : 'Der Messwert muss kleiner sein als der Grenzwert.'} Kreuze dann i.O. oder n.i.O. an.`, ok: () => !leer(row()[z_ + '_e']), blink: () => feld(z_ + '_e') });
+      }
+    });
+
+    if (mitProt) {
+      add({ ort: 'prot', t: 'Prüfergebnis: Hast du bei der Sichtprüfung oder bei einer Messung ein n.i.O. gesetzt, dann sind Mängel festgestellt. Sonst sind keine Mängel festgestellt. Kreuze das an.', ok: () => !leer(prot().ergebnis), blink: () => feld('ergebnis') });
+      add({ ort: 'prot', t: 'Mängel: Beschreib den Mangel kurz im Feld Mängel/Bemerkungen. Nenn, was nicht in Ordnung ist.', ok: () => prot().ergebnis !== 'maengel' || !leer(prot().maengel), blink: () => feld('maengel') });
+      add({ ort: 'prot', t: 'Klick im Protokoll auf PDF speichern und leg die Datei auf deinem Rechner ab. Ist noch ein Feld offen, markiert es das Protokoll gelb.', ok: () => !!ctx.fortschritt.lesen('r2_frei_' + g.id, false), blink: () => { const p = pk(); return p ? [p.querySelector('.pdf')] : []; } });
+      add({ manuell: true, ort: 'frei', t: 'Geschafft. Jetzt ist das Pult freigegeben. Schließe die Fenster, geh zum Pult und entscheide: Grün, wenn das Gerät besteht, Rot, wenn es durchfällt.' });
+    } else {
+      add({ manuell: true, ort: 'frei', t: 'Das Prüfprotokoll liegt auf dem Klemmbrett an der Wandhalterung. Hol es dir, dann kannst du die Messungen eintragen.' });
+    }
+
+    // ---- Blinken ----
+    const blink3 = new Map();
+    let marker = null, markerZiel = null;
+    function setze3d(liste) {
+      const neu = new Map();
+      for (const { o, st = 0.8 } of liste) o.traverse(m => { if (m.isMesh && m.visible && m.material && m.material.emissive) neu.set(m, st); });
+      let weg = false;
+      for (const [m, w] of blink3) if (!neu.has(m)) { m.material.emissive.copy(w.orig); blink3.delete(m); weg = true; }
+      for (const [m, st] of neu) blink3.set(m, { orig: blink3.has(m) ? blink3.get(m).orig : m.material.emissive.clone(), st });
+      const mk = liste.find(x => x.m);
+      markerZiel = mk ? mk.o : null;
+      if (marker) marker.visible = !!markerZiel;
+      if (weg) modell.setzeBetrieb(R2.imBetrieb(g, z));
+    }
+    marker = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf39100, transparent: true, opacity: 0.6 }));
+    marker.visible = false; szene.add(marker);
+    hilfePuls = (t) => {
+      if (!blink3.size && !markerZiel) return;
+      const p = 0.5 + 0.5 * Math.sin(t * 0.008);
+      for (const [m, w] of blink3) m.material.emissive.setRGB(p * w.st, p * w.st * 0.55, 0);
+      if (markerZiel) { markerZiel.getWorldPosition(marker.position); marker.scale.setScalar(0.8 + p * 0.9); }
+    };
+    let domBlink = [];
+    function setzeBlink(ziele) {
+      const gut = ziele.filter(Boolean), dom = gut.filter(x => x instanceof Element);
+      domBlink.filter(x => !dom.includes(x)).forEach(x => x.classList.remove('gv-blink'));
+      dom.forEach(x => x.classList.add('gv-blink')); domBlink = dom;
+      setze3d(gut.filter(x => !(x instanceof Element)));
+    }
+
+    // ---- Leiste und Steuerung ----
+    let idx = 0, lokal = {};
+    const leiste = document.createElement('div');
+    leiste.className = 'gv-leiste'; leiste.style.display = 'none';
+    leiste.innerHTML = '<div class="gv-l-kopf"></div><div class="gv-l-text"></div><div class="gv-l-knoepfe"><button type="button" class="zur">Zurück</button><button type="button" class="vor">Weiter</button><button type="button" class="aus">Hilfe ausblenden</button></div>';
+    document.body.appendChild(leiste);
+    let sichtbar = false;
+    function zeige(an) {
+      sichtbar = an;
+      leiste.style.display = an ? '' : 'none';
+      document.body.classList.toggle('gv-hilfe-an', an);
+      hilfeKnopf.style.display = an ? 'none' : '';
+      if (!an) setzeBlink([]);
+      document.body.style.setProperty('--hilfehoehe', an ? (leiste.offsetHeight + 24) + 'px' : '0px');
+    }
+    function gehe(i) { idx = Math.max(0, Math.min(S.length - 1, i)); lokal = { ok0: !!(S[idx].ok && S[idx].ok()) }; tick(); }
+    function vorwaerts() {
+      if (idx >= S.length - 1) { ende(); return; }
+      let i = idx + 1;
+      while (i < S.length - 1 && !S[i].manuell && S[i].ok && S[i].ok()) i++;
+      gehe(i);
+    }
+    function ende() { ctx.fortschritt.schreiben('r2_guide_fertig', true); zeige(false); }
+    function starte() { gehe(0); zeige(true); tick(); }
+    leiste.querySelector('.zur').onclick = () => gehe(idx - 1);
+    leiste.querySelector('.vor').onclick = vorwaerts;
     leiste.querySelector('.aus').onclick = ende;
+    hilfeKnopf.onclick = starte;
+
+    function tick() {
+      if (!sichtbar) return;
+      const s = S[idx], art = ebeneArt();
+      // Diagramm: Zustand verfolgen und den Bereich der Schutzklasse blinken lassen
+      if (s.ort === 'dia') {
+        if (art === 'diagramm') {
+          lokal.offen = true;
+          const d = document.querySelector('#ebeneInhalt > [data-art="diagramm"]'), img = d && d.querySelector('img');
+          if (img && !d.querySelector('.gv-hl')) {
+            const wrap = document.createElement('div'); wrap.style.position = 'relative'; img.replaceWith(wrap); wrap.appendChild(img);
+            const R = { 1: [90, 1000, 300, 1900], 2: [1010, 1960, 300, 1700], 3: [1960, 2400, 300, 1100] }[g.sk];
+            const h = document.createElement('div'); h.className = 'gv-hl';
+            h.style.cssText = `left:${R[0] / 24}%;width:${(R[1] - R[0]) / 24}%;top:${R[2] / 20.5}%;height:${(R[3] - R[2]) / 20.5}%`;
+            wrap.appendChild(h);
+          }
+        } else if (lokal.offen) lokal.gesehen = true;
+      }
+      const fertig = !!(s.ok && s.ok());
+      if (!s.manuell && fertig && !lokal.ok0) { vorwaerts(); return; }
+      if (!fertig) lokal.ok0 = false;
+      let text = typeof s.t === 'function' ? s.t() : s.t, ziele = s.blink ? s.blink() : [];
+      const zu = document.getElementById('ebeneZu');
+      if (s.ort === 'dia') { if (art !== 'diagramm') ziele = []; }
+      else if (s.ort === '3d' && art) { text = 'Schließe zuerst das offene Fenster. ' + text; ziele = [zu]; }
+      else if (s.ort === 'prot' && art !== 'protokoll') {
+        if (art) { text = 'Schließe zuerst das offene Fenster. ' + text; ziele = [zu]; }
+        else { text = 'Öffne das Protokoll mit Tab. ' + text; ziele = [rechts.firstElementChild]; }
+      }
+      leiste.querySelector('.gv-l-kopf').textContent = `Schritt ${idx + 1} von ${S.length}`;
+      leiste.querySelector('.gv-l-text').textContent = text + (!s.manuell && fertig ? ' Das hast du schon erledigt.' : '');
+      leiste.querySelector('.zur').disabled = idx === 0;
+      leiste.querySelector('.vor').textContent = idx === S.length - 1 ? 'Fertig' : 'Weiter';
+      document.body.style.setProperty('--hilfehoehe', (leiste.offsetHeight + 24) + 'px');
+      setzeBlink(ziele);
+    }
+    const takt = setInterval(tick, 150);
+    guide = { aktualisiere: tick };
+    hilfeStop = () => {
+      clearInterval(takt); setzeBlink([]); zeige(false); leiste.remove(); szene.remove(marker);
+      document.body.classList.remove('gv-hilfe-an'); document.body.style.removeProperty('--hilfehoehe'); hilfePuls = null;
+    };
+    hilfeKnopf.style.display = '';
+    if (!ctx.fortschritt.lesen('r2_guide_fertig', false)) starte();
   }
 
   // ---------- Schleife ----------
@@ -343,11 +531,13 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     if (!offen) return;
     kam.position.set(ziel.x + Math.sin(yaw) * Math.cos(pitch) * abstand, ziel.y + Math.sin(pitch) * abstand, ziel.z + Math.cos(yaw) * Math.cos(pitch) * abstand);
     kam.lookAt(ziel);
+    hilfePuls?.(performance.now());
     renderer.render(szene, kam);
     requestAnimationFrame(bildchen);
   }
   ctx.zeigePanel(el, () => {
     offen = false;
+    hilfeStop();
     verk.weg();
     removeEventListener('resize', groesse);
     renderer.dispose(); renderer.forceContextLoss();
